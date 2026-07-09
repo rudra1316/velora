@@ -2,8 +2,8 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import proxy from 'http-proxy'
 
-const API_TARGET = 'http://127.0.0.1:5000'
-// const API_TARGET = 'http://13.201.51.80:5000'
+// const API_TARGET = 'http://127.0.0.1:5000'
+const API_TARGET = 'http://13.126.26.102:5000'
 const isTunnelDev = process.env.TUNNEL === '1'
 
 function docflowApiProxy() {
