@@ -15,7 +15,7 @@ export default function ProtectedRoute({ children }) {
   }
 
   if (!isLoggedInSession(token, user)) {
-    return <Navigate to="/auth" replace state={{ from: location.pathname }} />
+    return <Navigate to="/" replace state={{ from: location.pathname }} />
   }
 
   return children

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Cookie } from 'lucide-react'
+import { Shield } from 'lucide-react'
 import { hasCookieConsent, setCookieConsent } from '../../utils/cookies.js'
 
 const TRUST_POINTS = [
@@ -9,7 +9,7 @@ const TRUST_POINTS = [
   { label: 'No ad tracking', tone: 'slate' },
 ]
 
-export default function CookieConsent() {
+export default function PrivacyNotice() {
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
@@ -26,43 +26,43 @@ export default function CookieConsent() {
       {visible && (
         <motion.div
           role="dialog"
-          aria-labelledby="cookie-consent-title"
-          aria-describedby="cookie-consent-desc"
+          aria-labelledby="privacy-notice-title"
+          aria-describedby="privacy-notice-desc"
           initial={{ opacity: 0, y: 32 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 32 }}
           transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-          className="cookie-consent-shell"
+          className="privacy-notice-shell"
         >
-          <div className="cookie-consent-panel">
-            <div className="cookie-consent-grid">
-              <div className="cookie-consent-logo-side">
-                <div className="cookie-consent-icon-wrap">
-                  <Cookie size={42} strokeWidth={1.8} />
+          <div className="privacy-notice-panel">
+            <div className="privacy-notice-grid">
+              <div className="privacy-notice-logo-side">
+                <div className="privacy-notice-icon-wrap">
+                  <Shield size={42} strokeWidth={1.8} />
                 </div>
               </div>
 
-              <div className="cookie-consent-copy">
-                <h2 id="cookie-consent-title" className="cookie-consent-title">
-                  Cookies &amp; Privacy
+              <div className="privacy-notice-copy">
+                <h2 id="privacy-notice-title" className="privacy-notice-title">
+                  Privacy &amp; Session Storage
                 </h2>
-                <p id="cookie-consent-desc" className="cookie-consent-text">
-                  Velora uses strictly necessary session cookies to keep you signed in safely,
+                <p id="privacy-notice-desc" className="privacy-notice-text">
+                  Velora uses strictly necessary session storage to keep you signed in safely,
                   remember your workspace preferences, and deliver a seamless document experience.
-                  We never use advertising cookies or sell your data.
+                  We never use advertising trackers or sell your data.
                 </p>
-                <div className="cookie-consent-chips">
+                <div className="privacy-notice-chips">
                   {TRUST_POINTS.map(point => (
-                    <span key={point.label} className={`cookie-consent-chip cookie-consent-chip-${point.tone}`}>
+                    <span key={point.label} className={`privacy-notice-chip privacy-notice-chip-${point.tone}`}>
                       {point.label}
                     </span>
                   ))}
                 </div>
               </div>
 
-              <div className="cookie-consent-actions">
-                <button type="button" onClick={accept} className="cookie-consent-accept">
-                  <Cookie size={15} />
+              <div className="privacy-notice-actions">
+                <button type="button" onClick={accept} className="privacy-notice-accept">
+                  <Shield size={15} />
                   Accept &amp; Continue
                 </button>
               </div>

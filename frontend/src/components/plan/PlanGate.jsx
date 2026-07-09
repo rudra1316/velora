@@ -6,7 +6,7 @@ export default function PlanGate({ children, feature, requiredPlan = 'pro' }) {
   const { isLoggedIn, canUseFeature } = usePlan()
 
   if (!isLoggedIn) {
-    return <Navigate to="/auth" replace />
+    return <Navigate to="/" replace />
   }
 
   if (feature) {

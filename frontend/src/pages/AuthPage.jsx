@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useDispatch, useSelector } from 'react-redux'
 import { setCredentials } from '../redux/slices/authSlice.js'
 import { fetchUserStats } from '../redux/slices/statsSlice.js'
-import { Eye, EyeOff, ArrowLeft, Loader2 } from 'lucide-react'
+import { Eye, EyeOff, Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../services/api.js'
 import { getUserErrorMessage } from '../utils/userError.js'
@@ -141,16 +141,14 @@ export default function AuthPage() {
       <AuthShowcase />
 
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-6 sm:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <Link to="/" className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-emerald-600 mb-8 self-start lg:hidden transition-colors">
-          <ArrowLeft size={14} /> Back to home
-        </Link>
-
         <div className="w-full max-w-md">
           <motion.div key={mode} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.35 }}>
             <div className="mb-8 text-center">
               <div className="flex justify-center mb-5">
-                <VeloraLogo size="xl" />
+                <Link to="/" className="inline-flex rounded-2xl transition-opacity hover:opacity-90">
+                  <VeloraLogo size="xl" />
+                </Link>
               </div>
               <h1 className="font-display text-3xl font-bold text-gray-900 mb-2">
                 {mode === 'login' ? 'Welcome back' : 'Create account'}

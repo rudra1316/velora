@@ -1,5 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import { AnimatePresence } from 'framer-motion'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import HomePage from './pages/HomePage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import PdfToolsPage from './pages/PdfToolsPage.jsx'
@@ -14,7 +13,7 @@ import FeaturesPage from './pages/FeaturesPage.jsx'
 import PublicLayout from './components/layout/PublicLayout.jsx'
 import ProtectedRoute from './components/auth/ProtectedRoute.jsx'
 import AuthBootstrap from './components/auth/AuthBootstrap.jsx'
-import CookieConsent from './components/ui/CookieConsent.jsx'
+import PrivacyNotice from './components/ui/PrivacyNotice.jsx'
 import UserStatsSync from './components/sync/UserStatsSync.jsx'
 
 function App() {
@@ -22,10 +21,9 @@ function App() {
     <BrowserRouter>
       <AuthBootstrap />
       <UserStatsSync />
-      <CookieConsent />
-      <AnimatePresence mode="wait">
-        <Routes>
-          <Route path="/" element={<PublicLayout><HomePage /></PublicLayout>} />
+      <PrivacyNotice />
+      <Routes>
+        <Route path="/" element={<PublicLayout><HomePage /></PublicLayout>} />
           <Route path="/features" element={<PublicLayout><FeaturesPage /></PublicLayout>} />
           <Route path="/pricing" element={<PublicLayout><PricingPage /></PublicLayout>} />
           <Route path="/auth" element={<AuthPage />} />
@@ -36,8 +34,8 @@ function App() {
           <Route path="/tools/resume" element={<ProtectedRoute><ResumeBuilderPage /></ProtectedRoute>} />
           <Route path="/tools/convert" element={<ProtectedRoute><ConverterPage /></ProtectedRoute>} />
           <Route path="/tools/ai" element={<ProtectedRoute><AiAssistantPage /></ProtectedRoute>} />
-        </Routes>
-      </AnimatePresence>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </BrowserRouter>
   )
 }
