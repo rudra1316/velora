@@ -4,6 +4,8 @@ import {
   validateProfilePictureDataUrl,
   clearProfilePictureFiles,
   toPublicUser,
+  PROFILE_IMAGE_MAX_BYTES,
+  PROFILE_IMAGE_SIZE_ERROR,
 } from '../services/profilePictureService.js'
 import { sanitizeUserMessage } from '../utils/userMessage.js'
 import {
@@ -144,11 +146,18 @@ export async function updateProfile(req, res) {
         return res.status(400).json({ message: 'Profile picture must be an image' })
       }
 
-      if (String(profilePicture).length > 7 * 1024 * 1024) {
-        return res.status(400).json({ message: 'Profile picture must be under 5 MB' })
+      if (String(profilePicture).length > Math.ceil(PROFILE_IMAGE_MAX_BYTES * 1.4)) {
+        return res.status(400).json({ message: PROFILE_IMAGE_SIZE_ERROR })
       }
 
-      storedProfilePicture = validateProfilePictureDataUrl(profilePicture)
+      try {
+        storedProfilePicture = validateProfilePictureDataUrl(profilePicture)
+      } catch (validationErr) {
+        const message = validationErr.message === 'Invalid image data'
+          ? 'Profile picture must be an image'
+          : validationErr.message
+        return res.status(400).json({ message })
+      }
     }
 
     const updatedUser = await db.users.updateProfile(req.userId, {

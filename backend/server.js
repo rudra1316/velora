@@ -65,8 +65,8 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
 }))
-app.use(express.json({ limit: '8mb' }))
-app.use(express.urlencoded({ extended: false, limit: '8mb' }))
+app.use(express.json({ limit: '15mb' }))
+app.use(express.urlencoded({ extended: false, limit: '15mb' }))
 app.use(sanitizeInput)
 app.use(preventParamPollution)
 
@@ -94,6 +94,9 @@ app.get('/api/health', (_req, res) => {
 
 app.use((err, _req, res, next) => {
   if (!err) return next()
+  if (err.type === 'entity.too.large' || err.status === 413) {
+    return res.status(413).json({ message: 'Please upload an image less than 1 MB.' })
+  }
   if (err.message === 'Not allowed by CORS') {
     return res.status(403).json({ message: 'Origin not allowed' })
   }

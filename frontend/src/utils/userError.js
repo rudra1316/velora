@@ -34,6 +34,7 @@ const CONTEXT_FALLBACKS = {
   pdf: 'We could not process your PDF. Please try again.',
   auth: 'We could not complete this request. Please try again.',
   settings: 'We could not save your changes. Please try again.',
+  profileImage: 'Please upload an image less than 1 MB.',
   ai: 'Our AI service is temporarily unavailable. Please try again shortly.',
   download: 'We could not download your file. Please try again.',
 }
@@ -63,7 +64,7 @@ function statusFallback(status, context) {
   if (status === 401) return 'Your session has expired. Please sign in again.'
   if (status === 403) return 'You do not have permission to perform this action.'
   if (status === 404) return 'The requested item could not be found.'
-  if (status === 409) return 'This action has already been completed.'
+  if (status === 413) return CONTEXT_FALLBACKS.profileImage
   if (status === 429) return 'Too many requests. Please wait a moment and try again.'
   if (status === 503) {
     if (context.startsWith('payment')) return CONTEXT_FALLBACKS.paymentUnavailable

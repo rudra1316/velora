@@ -12,6 +12,12 @@ import { getUserErrorMessage } from '../utils/userError.js'
 import { loadUserProfile } from '../services/userDataService.js'
 import { setCredentials } from '../redux/slices/authSlice.js'
 import { sanitizeImageUrl } from '../utils/safeUrl.js'
+import {
+  compressProfileImage,
+  validateProfileImageDataUrl,
+  validateProfileImageFile,
+  PROFILE_IMAGE_SIZE_ERROR,
+} from '../utils/compressProfileImage.js'
 
 function formatDate(value) {
   if (!value) return '-'
@@ -33,6 +39,7 @@ export default function SettingsPage() {
   const [name, setName] = useState(user?.name || '')
   const [profilePicture, setProfilePicture] = useState(user?.profilePicture || '')
   const [pictureChanged, setPictureChanged] = useState(false)
+  const [pictureError, setPictureError] = useState('')
   const [profileLoading, setProfileLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [cancelInfo, setCancelInfo] = useState(null)
@@ -63,6 +70,7 @@ export default function SettingsPage() {
         setName(dbUser.name || '')
         setProfilePicture(dbUser.profilePicture || '')
         setPictureChanged(false)
+        setPictureError('')
       })
       .catch(() => {
         if (mounted) toast.error('Could not load your settings from the database')
@@ -88,27 +96,28 @@ export default function SettingsPage() {
     loadCancelInfo()
   }, [isLoggedIn, user?.plan, user?.planStatus, user?.planExpiresAt])
 
-  const handlePictureChange = event => {
+  const handlePictureChange = async event => {
     const file = event.target.files?.[0]
+    event.target.value = ''
     if (!file) return
 
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please choose an image file')
+    const fileCheck = validateProfileImageFile(file)
+    if (!fileCheck.ok) {
+      setPictureError(fileCheck.message)
+      toast.error(fileCheck.message)
       return
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Choose an image under 5 MB')
-      return
-    }
-
-    const reader = new FileReader()
-    reader.onload = () => {
-      setProfilePicture(String(reader.result || ''))
+    try {
+      const dataUrl = await compressProfileImage(file)
+      setProfilePicture(dataUrl)
       setPictureChanged(true)
+      setPictureError('')
+    } catch (err) {
+      const message = err.message || PROFILE_IMAGE_SIZE_ERROR
+      setPictureError(message)
+      toast.error(message)
     }
-    reader.onerror = () => toast.error('Could not read image')
-    reader.readAsDataURL(file)
   }
 
   const handleSubmit = async event => {
@@ -125,7 +134,17 @@ export default function SettingsPage() {
       return
     }
 
+    if (pictureChanged && profilePicture) {
+      const dataCheck = validateProfileImageDataUrl(profilePicture)
+      if (!dataCheck.ok) {
+        setPictureError(dataCheck.message)
+        toast.error(dataCheck.message)
+        return
+      }
+    }
+
     setSaving(true)
+    setPictureError('')
     try {
       const payload = pictureChanged ? { name: cleanName, profilePicture } : { name: cleanName }
       const res = await api.put('/user/profile', payload)
@@ -134,9 +153,12 @@ export default function SettingsPage() {
       setName(savedUser.name || '')
       setProfilePicture(savedUser.profilePicture || '')
       setPictureChanged(false)
+      setPictureError('')
       toast.success(res.data.message || 'Settings saved to your account')
     } catch (err) {
-      toast.error(getUserErrorMessage(err, 'settings'))
+      const message = getUserErrorMessage(err, 'settings')
+      setPictureError(message)
+      toast.error(message)
     } finally {
       setSaving(false)
     }
@@ -192,6 +214,13 @@ export default function SettingsPage() {
           <div className="space-y-4">
             <div>
               <span className="text-sm font-semibold text-gray-700">Profile picture</span>
+              <p className="mt-1 text-xs text-gray-500">Maximum size: 1 MB (JPG, PNG, WebP, GIF)</p>
+              {pictureError && (
+                <p className="mt-2 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                  <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+                  <span>{pictureError}</span>
+                </p>
+              )}
               <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <div className="h-20 w-20 overflow-hidden rounded-full border border-emerald-100 bg-emerald-50">
                   {profileLoading ? (
@@ -216,6 +245,7 @@ export default function SettingsPage() {
                     <button type="button" onClick={() => {
                       setProfilePicture('')
                       setPictureChanged(true)
+                      setPictureError('')
                     }}
                       className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">
                       <X size={15} />
