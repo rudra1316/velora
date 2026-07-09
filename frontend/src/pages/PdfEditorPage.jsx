@@ -10,14 +10,12 @@ import { getUserErrorMessage } from '../utils/userError.js'
 import PlanGate from '../components/plan/PlanGate.jsx'
 import { logDocumentActivity } from '../services/activityService.js'
 import { PDFDocument, rgb, degrees } from 'pdf-lib'
-import * as pdfjsLib from 'pdfjs-dist'
+import pdfjsLib from '../utils/pdfjsSetup.js'
 import { extractAllTextBlocks, extractPageTextBlocks } from '../utils/pdfTextLayer.js'
 import { detectFontForText, embedPdfFont } from '../utils/pdfEditorFonts.js'
 import EditableTextBlock from '../components/pdf-editor/EditableTextBlock.jsx'
 import TextFormatToolbar from '../components/pdf-editor/TextFormatToolbar.jsx'
 import { useBreakpoint } from '../hooks/useBreakpoint.js'
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js`
 
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2]
 const RENDER_SCALE = 1.5

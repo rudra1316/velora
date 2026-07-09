@@ -1,14 +1,7 @@
 import { PDFDocument } from 'pdf-lib'
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite'
 import { decryptPDF, isEncrypted } from '@pdfsmaller/pdf-decrypt-lite'
-import * as pdfjsLib from 'pdfjs-dist'
-
-const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
-
-async function getPdfJs() {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER
-  return pdfjsLib
-}
+import pdfjsLib, { getPdfJs } from './pdfjsSetup.js'
 
 function normalizeText(value) {
   return String(value || '')

@@ -1,13 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Loader2, Trash2 } from 'lucide-react'
 
-const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
-
-async function getPdfJs() {
-  const pdfjsLib = await import('pdfjs-dist')
-  pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER
-  return pdfjsLib
-}
+import { getPdfJs } from '../../utils/pdfjsSetup.js'
 
 function resolveFacingPosition(position, pageNumber) {
   if (pageNumber % 2 === 1) {

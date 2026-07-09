@@ -1,10 +1,6 @@
 import { Document, Packer, Paragraph, TextRun } from 'docx'
 
-async function getPdfJs() {
-  const pdfjsLib = await import('pdfjs-dist')
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
-  return pdfjsLib
-}
+import { getPdfJs } from './pdfjsSetup.js'
 
 async function renderPageImage(pdf, pageNum, scale = 2) {
   const page = await pdf.getPage(pageNum)

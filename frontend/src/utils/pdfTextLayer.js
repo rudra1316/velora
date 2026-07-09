@@ -1,4 +1,4 @@
-import * as pdfjsLib from 'pdfjs-dist'
+import pdfjsLib from './pdfjsSetup.js'
 import { detectFontForText } from './pdfEditorFonts.js'
 
 function transformItem(viewport, item) {

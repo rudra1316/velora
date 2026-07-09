@@ -5,13 +5,7 @@ import JSZip from 'jszip'
 import { drawUnicodeText, drawPaginatedUnicodeText, wrapUnicodeLines } from './unicodePdfText.js'
 import { pdfToWordWithOcr } from './pdfOcr.js'
 
-const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
-
-async function getPdfJs() {
-  const pdfjsLib = await import('pdfjs-dist')
-  pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER
-  return pdfjsLib
-}
+import { getPdfJs } from './pdfjsSetup.js'
 
 export async function embedImage(doc, file) {
   const bytes = await file.arrayBuffer()

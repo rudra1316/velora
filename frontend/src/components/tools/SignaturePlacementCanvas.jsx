@@ -2,13 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Loader2, Move, MousePointerClick, AlertCircle, RefreshCw } from 'lucide-react'
 import { getUserErrorMessage } from '../../utils/userError.js'
 
-const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
-
-async function getPdfJs() {
-  const pdfjsLib = await import('pdfjs-dist')
-  pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER
-  return pdfjsLib
-}
+import { getPdfJs } from '../../utils/pdfjsSetup.js'
 
 function defaultPdfPosition(pageWidth, pageHeight, boxWidth, boxHeight) {
   return {

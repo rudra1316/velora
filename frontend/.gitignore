@@ -4,3 +4,4 @@ uploads/
 data/mongo/
 *.log
 .DS_Store
+dist/
