@@ -8,6 +8,7 @@ import { sanitizeUserMessage } from '../utils/userMessage.js'
 import { getJwtSecret } from '../config/security.js'
 import { validateEmail, validatePassword, validateName, validateOtp } from '../middleware/validate.js'
 import { setAuthCookie, clearAuthCookie } from '../utils/cookies.js'
+import { toPublicUser } from '../services/profilePictureService.js'
 
 const JWT_EXPIRES = '7d'
 
@@ -16,8 +17,7 @@ function issueToken(user) {
 }
 
 function safeUser(user) {
-  const { password: _, ...rest } = user
-  return rest
+  return toPublicUser(user)
 }
 
 // POST /api/auth/send-otp

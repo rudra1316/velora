@@ -1,4 +1,4 @@
-import { writeFileSync, mkdirSync, existsSync, unlinkSync } from 'fs'
+import { readFileSync, existsSync, unlinkSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 
@@ -12,33 +12,52 @@ const MIME_EXT = {
   'image/gif': 'gif',
 }
 
-try {
-  mkdirSync(avatarsDir, { recursive: true })
-} catch (_) {}
-
 export function isDataUrl(value) {
   return typeof value === 'string' && value.startsWith('data:image/')
 }
 
-export function saveProfilePicture(userId, dataUrl) {
+function isLocalAvatarPath(value) {
+  return typeof value === 'string' && value.startsWith('/uploads/avatars/')
+}
+
+export function validateProfilePictureDataUrl(dataUrl) {
   const match = String(dataUrl).match(/^data:(image\/[a-z+]+);base64,(.+)$/i)
   if (!match) {
     throw new Error('Invalid image data')
   }
 
   const mime = match[1].toLowerCase()
-  const ext = MIME_EXT[mime] || 'jpg'
   const buffer = Buffer.from(match[2], 'base64')
 
   if (buffer.length > 5 * 1024 * 1024) {
     throw new Error('Image too large')
   }
 
-  clearProfilePictureFiles(userId)
+  return `data:${mime};base64,${match[2]}`
+}
 
-  const filename = `${userId}.${ext}`
-  writeFileSync(join(avatarsDir, filename), buffer)
-  return `/uploads/avatars/${filename}`
+function bufferToDataUrl(buffer, mime) {
+  return `data:${mime};base64,${buffer.toString('base64')}`
+}
+
+function localPathToDataUrl(stored) {
+  const filename = stored.split('/').pop()
+  const filePath = join(avatarsDir, filename)
+  if (!existsSync(filePath)) return null
+
+  const buffer = readFileSync(filePath)
+  const ext = filename.split('.').pop()?.toLowerCase()
+  const mime = Object.entries(MIME_EXT).find(([, value]) => value === ext)?.[0] || 'image/jpeg'
+  return bufferToDataUrl(buffer, mime)
+}
+
+export function toPublicUser(user) {
+  if (!user) return null
+  const { password, ...rest } = user
+  if (rest.profilePicture && !isDataUrl(rest.profilePicture)) {
+    return { ...rest, profilePicture: null }
+  }
+  return rest
 }
 
 export function clearProfilePictureFiles(userId) {
@@ -50,22 +69,38 @@ export function clearProfilePictureFiles(userId) {
   }
 }
 
-export async function migrateEmbeddedProfilePictures(User) {
+export async function migrateProfilePicturesToDataUrls(User) {
   const users = await User.find({
-    profilePicture: { $regex: '^data:image/' },
+    profilePicture: {
+      $exists: true,
+      $nin: [null, ''],
+      $not: /^data:image\//,
+    },
   }).lean()
 
   if (!users.length) return
 
   for (const user of users) {
     try {
-      const sizeMb = (user.profilePicture.length / 1024 / 1024).toFixed(1)
-      const path = saveProfilePicture(user.id, user.profilePicture)
-      await User.updateOne({ id: user.id }, { profilePicture: path })
-      console.log(`Profile picture migrated for ${user.email} (${sizeMb} MB embedded -> ${path})`)
+      let dataUrl = null
+
+      if (isLocalAvatarPath(user.profilePicture)) {
+        dataUrl = localPathToDataUrl(user.profilePicture)
+      }
+
+      if (!dataUrl) {
+        await User.updateOne({ id: user.id }, { profilePicture: null })
+        clearProfilePictureFiles(user.id)
+        continue
+      }
+
+      await User.updateOne({ id: user.id }, { profilePicture: dataUrl })
+      clearProfilePictureFiles(user.id)
+      console.log(`Profile picture stored as data URL in MongoDB for ${user.email || user.id}`)
     } catch (err) {
       console.log(`Profile picture migration failed for ${user.id}:`, err.message)
       await User.updateOne({ id: user.id }, { profilePicture: null })
+      clearProfilePictureFiles(user.id)
     }
   }
 }

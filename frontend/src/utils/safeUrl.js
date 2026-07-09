@@ -1,4 +1,4 @@
-const ALLOWED_IMAGE_PREFIXES = ['/uploads/', 'data:image/jpeg', 'data:image/png', 'data:image/webp', 'data:image/gif']
+const ALLOWED_IMAGE_PREFIXES = ['data:image/jpeg', 'data:image/png', 'data:image/webp', 'data:image/gif']
 
 export function isSafeImageUrl(url) {
   if (!url || typeof url !== 'string') return false

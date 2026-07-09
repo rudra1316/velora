@@ -1,8 +1,9 @@
 import db from '../db/database.js'
 import {
   isDataUrl,
-  saveProfilePicture,
+  validateProfilePictureDataUrl,
   clearProfilePictureFiles,
+  toPublicUser,
 } from '../services/profilePictureService.js'
 import { sanitizeUserMessage } from '../utils/userMessage.js'
 import {
@@ -147,7 +148,7 @@ export async function updateProfile(req, res) {
         return res.status(400).json({ message: 'Profile picture must be under 5 MB' })
       }
 
-      storedProfilePicture = saveProfilePicture(req.userId, profilePicture)
+      storedProfilePicture = validateProfilePictureDataUrl(profilePicture)
     }
 
     const updatedUser = await db.users.updateProfile(req.userId, {
@@ -155,8 +156,7 @@ export async function updateProfile(req, res) {
       profilePicture: storedProfilePicture,
     }, new Date().toISOString())
 
-    const { password: _, ...safeUser } = updatedUser
-    res.json({ message: 'Profile updated!', user: safeUser })
+    res.json({ message: 'Profile updated!', user: toPublicUser(updatedUser) })
   } catch (err) {
     console.error('Profile update error:', err)
     res.status(500).json({ message: sanitizeUserMessage(err.message, 'We could not update your profile. Please try again.') })

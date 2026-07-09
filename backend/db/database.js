@@ -3,7 +3,7 @@ import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import mongoose from 'mongoose'
 import { User, Document, Payment, Resume, ChatHistory, UserSignature, UserPreference } from './models.js'
-import { migrateEmbeddedProfilePictures } from '../services/profilePictureService.js'
+import { migrateProfilePicturesToDataUrls } from '../services/profilePictureService.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const oldJsonPath = join(__dirname, 'db.json')
@@ -199,7 +199,7 @@ export async function initDB() {
   await mongoose.connect(uri)
   await migrateJsonData()
   await migrateSqliteData()
-  await migrateEmbeddedProfilePictures(User)
+  await migrateProfilePicturesToDataUrls(User)
   await backfillPlanStartedAt()
   const safeUri = uri.replace(/\/\/([^:]+):([^@]+)@/, '//$1:***@')
   console.log(`MongoDB connected: ${safeUri}`)
