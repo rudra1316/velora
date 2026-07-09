@@ -1,0 +1,29 @@
+import axios from 'axios'
+import { getUserErrorMessage } from '../utils/userError.js'
+import { store } from '../redux/store.js'
+import { logout } from '../redux/slices/authSlice.js'
+
+const api = axios.create({
+  baseURL: '/api',
+  timeout: 30000,
+  withCredentials: true,
+  headers: {
+    'X-Requested-With': 'XMLHttpRequest',
+  },
+})
+
+api.interceptors.response.use(
+  res => res,
+  err => {
+    if (err.response?.status === 401) {
+      store.dispatch(logout())
+      if (!window.location.pathname.startsWith('/auth')) {
+        window.location.href = '/auth?session=expired'
+      }
+    }
+    err.userMessage = getUserErrorMessage(err)
+    return Promise.reject(err)
+  }
+)
+
+export default api

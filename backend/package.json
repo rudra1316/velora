@@ -1,0 +1,32 @@
+{
+  "name": "velora-backend",
+  "version": "1.0.0",
+  "description": "Velora API server",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node scripts/ensure-mongo.js && node server.js",
+    "dev": "node scripts/ensure-mongo.js && node --watch server.js",
+    "mongo:start": "node scripts/ensure-mongo.js"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.24.0",
+    "archiver": "^7.0.1",
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-mongo-sanitize": "^2.2.0",
+    "express-rate-limit": "^8.5.2",
+    "helmet": "^8.2.0",
+    "hpp": "^0.2.3",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.12.1",
+    "multer": "^1.4.5-lts.2",
+    "nodemailer": "^6.10.0",
+    "pdf-lib": "^1.17.1",
+    "razorpay": "^2.9.6",
+    "uuid": "^11.1.0"
+  }
+}

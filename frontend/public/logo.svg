@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="Velora">
+  <defs>
+    <linearGradient id="velora-bg" x1="8%" y1="0%" x2="92%" y2="100%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="45%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#0f766e"/>
+    </linearGradient>
+    <linearGradient id="velora-shine" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="velora-v" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#ecfdf5"/>
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" rx="14" fill="url(#velora-bg)"/>
+  <rect width="48" height="22" rx="14" fill="url(#velora-shine)"/>
+  <path d="M13.5 14.5 L24 33.5 L34.5 14.5" fill="none" stroke="url(#velora-v)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M29.5 14.5 H35.5 V20.5" fill="none" stroke="#ecfdf5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>
+  <path d="M16 28 H32" stroke="#a7f3d0" stroke-width="1.4" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="35.5" cy="12.5" r="2" fill="#ffffff" opacity="0.95"/>
+  <circle cx="35.5" cy="12.5" r="3.8" fill="none" stroke="#6ee7b7" stroke-width="0.8" opacity="0.7"/>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 46" role="img" aria-label="Velora">
+  <defs>
+    <linearGradient id="velora-mark-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#0f766e"/>
+    </linearGradient>
+    <linearGradient id="velora-word" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#065f46"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="1" width="44" height="44" rx="13" fill="url(#velora-mark-bg)"/>
+  <path d="M12 14 L22 32 L32 14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M27 14 H33 V20" fill="none" stroke="#ecfdf5" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="33" cy="12" r="1.8" fill="#fff"/>
+  <text x="56" y="31" font-family="Georgia, 'Times New Roman', serif" font-size="28" font-weight="700" fill="url(#velora-word)">Velora</text>
+</svg>
