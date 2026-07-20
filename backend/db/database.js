@@ -194,9 +194,32 @@ async function backfillPlanStartedAt() {
   }
 }
 
+const MONGO_CONNECT_OPTIONS = {
+  serverSelectionTimeoutMS: 12000,
+  connectTimeoutMS: 12000,
+}
+
 export async function initDB() {
   const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/docflow'
-  await mongoose.connect(uri)
+  const isAtlas = uri.startsWith('mongodb+srv://')
+  const maxAttempts = isAtlas ? 3 : 1
+
+  let lastError
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      await mongoose.connect(uri, MONGO_CONNECT_OPTIONS)
+      lastError = null
+      break
+    } catch (err) {
+      lastError = err
+      if (attempt < maxAttempts) {
+        console.log(`MongoDB connect attempt ${attempt}/${maxAttempts} failed, retrying...`)
+        await new Promise(resolve => setTimeout(resolve, 3000))
+      }
+    }
+  }
+
+  if (lastError) throw lastError
   await migrateJsonData()
   await migrateSqliteData()
   await migrateProfilePicturesToDataUrls(User)

@@ -4,7 +4,7 @@ import { COOKIE_SESSION } from '../utils/authSession.js'
 
 export async function restoreSession(dispatch) {
   try {
-    const { data } = await api.get('/auth/me')
+    const { data } = await api.get('/auth/me', { timeout: 5000 })
     dispatch(setCredentials({ user: data.user, token: COOKIE_SESSION }))
     return data.user
   } catch (_) {

@@ -8,7 +8,6 @@ import {
 import api from '../services/api.js'
 import { getUserErrorMessage } from '../utils/userError.js'
 import { validatePasswordClient } from '../utils/passwordPolicy.js'
-import OtpSentBanner from '../components/ui/OtpSentBanner.jsx'
 import VeloraLogo from '../components/brand/VeloraLogo.jsx'
 
 export default function ForgotPasswordPage() {
@@ -21,7 +20,6 @@ export default function ForgotPasswordPage() {
   const [showPass, setShowPass] = useState(false)
   const [loading, setLoading] = useState(false)
   const [resendIn, setResendIn] = useState(0)
-  const [otpMeta, setOtpMeta] = useState(null)
 
   useEffect(() => {
     if (resendIn <= 0) return
@@ -39,15 +37,7 @@ export default function ForgotPasswordPage() {
     setLoading(true)
     try {
       const { data } = await api.post('/auth/send-otp', { email: cleanEmail, purpose: 'forgot_password' })
-      setOtpMeta({
-        gmailUrl: data.gmailUrl,
-        sentAt: data.sentAt,
-        delivered: data.delivered,
-        devMode: data.devMode,
-        devOtp: data.devOtp,
-        expiresInSeconds: data.expiresInSeconds,
-      })
-      toast.success(data.delivered ? 'OTP sent! Open Gmail to check your inbox.' : 'OTP ready — use the code shown below.')
+      toast.success(data.delivered ? 'OTP sent! Check your email inbox.' : 'OTP ready.')
       setStep('reset')
       setResendIn(60)
     } catch (err) {
@@ -128,12 +118,6 @@ export default function ForgotPasswordPage() {
             </div>
           ) : (
             <form onSubmit={handleReset} className="space-y-4">
-              <OtpSentBanner
-                email={email.trim()}
-                otpMeta={otpMeta}
-                expiresInSeconds={otpMeta?.expiresInSeconds || 600}
-              />
-
               <label className="block">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">6-digit OTP</span>
                 <input type="text" inputMode="numeric" maxLength={6} value={otp}

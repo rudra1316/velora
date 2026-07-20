@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node scripts/ensure-mongo.js && node server.js",
     "dev": "node scripts/ensure-mongo.js && node --watch server.js",
-    "mongo:start": "node scripts/ensure-mongo.js"
+    "mongo:start": "node scripts/ensure-mongo.js",
+    "mongo:check": "node scripts/test-mongo.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.0",

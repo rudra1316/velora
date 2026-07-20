@@ -13,7 +13,7 @@ function isPublicPath(pathname) {
 
 const api = axios.create({
   baseURL: '/api',
-  timeout: 30000,
+  timeout: 12000,
   withCredentials: true,
   headers: {
     'X-Requested-With': 'XMLHttpRequest',
