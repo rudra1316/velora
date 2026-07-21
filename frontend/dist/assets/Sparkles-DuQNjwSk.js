@@ -1,4 +1,4 @@
-import{e as xe,d as sx}from"./vendor-C0-QwWWf.js";import{j as yi}from"./index-CF5bDWUG.js";/**
+import{e as xe,d as sx}from"./vendor-C0-QwWWf.js";import{j as yi}from"./index-BrC5Fx-L.js";/**
  * @license
  * Copyright 2010-2023 Three.js Authors
  * SPDX-License-Identifier: MIT
