@@ -2,6 +2,7 @@ import axios from 'axios'
 import { getUserErrorMessage } from '../utils/userError.js'
 import { store } from '../redux/store.js'
 import { logout } from '../redux/slices/authSlice.js'
+import { isDemoSessionActive } from '../utils/demoStorage.js'
 
 const PUBLIC_PATH_PREFIXES = ['/', '/features', '/pricing', '/auth', '/forgot-password']
 
@@ -24,10 +25,13 @@ api.interceptors.response.use(
   res => res,
   err => {
     if (err.response?.status === 401) {
-      store.dispatch(logout())
-      const path = window.location.pathname
-      if (!isPublicPath(path)) {
-        window.location.href = '/'
+      // Demo users are not authenticated — keep the demo session and stay on the page.
+      if (!isDemoSessionActive()) {
+        store.dispatch(logout())
+        const path = window.location.pathname
+        if (!isPublicPath(path)) {
+          window.location.href = '/'
+        }
       }
     }
     err.userMessage = getUserErrorMessage(err)

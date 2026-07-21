@@ -9,7 +9,7 @@ import toast from 'react-hot-toast'
 import api from '../services/api.js'
 import { getUserErrorMessage } from '../utils/userError.js'
 import { validatePasswordClient } from '../utils/passwordPolicy.js'
-import { COOKIE_SESSION } from '../utils/authSession.js'
+import { COOKIE_SESSION, isDemoUser } from '../utils/authSession.js'
 import { migratePendingCheckoutFromBrowser } from '../services/userDataService.js'
 import OtpSentBanner from '../components/ui/OtpSentBanner.jsx'
 import VeloraLogo from '../components/brand/VeloraLogo.jsx'
@@ -30,7 +30,7 @@ export default function AuthPage() {
   const navigate = useNavigate()
   const { token, user } = useSelector(state => state.auth)
 
-  const isLoggedIn = Boolean(token && user?.id)
+  const isLoggedIn = Boolean(token && user?.id && !isDemoUser(user))
 
   useEffect(() => {
     const urlMode = searchParams.get('mode') === 'signup' ? 'signup' : 'login'

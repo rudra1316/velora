@@ -13,6 +13,7 @@ import FeaturesPage from './pages/FeaturesPage.jsx'
 import PublicLayout from './components/layout/PublicLayout.jsx'
 import ProtectedRoute from './components/auth/ProtectedRoute.jsx'
 import AuthBootstrap from './components/auth/AuthBootstrap.jsx'
+import { AuthPromptProvider } from './context/AuthPromptContext.jsx'
 import PrivacyNotice from './components/ui/PrivacyNotice.jsx'
 import UserStatsSync from './components/sync/UserStatsSync.jsx'
 
@@ -20,6 +21,7 @@ function App() {
   return (
     <BrowserRouter>
       <AuthBootstrap />
+      <AuthPromptProvider>
       <UserStatsSync />
       <PrivacyNotice />
       <Routes>
@@ -36,6 +38,7 @@ function App() {
           <Route path="/tools/ai" element={<ProtectedRoute><AiAssistantPage /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </AuthPromptProvider>
     </BrowserRouter>
   )
 }

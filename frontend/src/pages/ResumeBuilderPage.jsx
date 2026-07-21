@@ -12,6 +12,9 @@ import api from '../services/api.js'
 import { getUserErrorMessage } from '../utils/userError.js'
 import PlanGate from '../components/plan/PlanGate.jsx'
 import { requestStatsRefresh } from '../services/statsSync.js'
+import useAuthPrompt from '../hooks/useAuthPrompt.jsx'
+import { isLoggedInSession, isDemoUser } from '../utils/authSession.js'
+import { getDemoResumes, getDemoResume, saveDemoResume, saveDemoResumeDraft, getDemoResumeDraft } from '../utils/demoStorage.js'
 
 const defaultResume = {
   name: 'John Doe',
@@ -138,7 +141,9 @@ function ResumePreview({ data }) {
 
 export default function ResumeBuilderPage() {
   const { user, token } = useSelector(s => s.auth)
-  const isLoggedIn = Boolean(token && user?.id)
+  const isLoggedIn = isLoggedInSession(token, user)
+  const isDemo = isDemoUser(user)
+  const { promptAuthIfDemo } = useAuthPrompt()
   const [data, setData] = useState(defaultResume)
   const [resumeId, setResumeId] = useState(null)
   const [resumeTitle, setResumeTitle] = useState('My Resume')
@@ -151,6 +156,10 @@ export default function ResumeBuilderPage() {
   const [downloading, setDownloading] = useState(false)
 
   const loadSavedResumes = useCallback(async () => {
+    if (isDemo) {
+      setSavedResumes(getDemoResumes())
+      return
+    }
     if (!isLoggedIn) {
       setSavedResumes([])
       return
@@ -164,13 +173,38 @@ export default function ResumeBuilderPage() {
     } finally {
       setLoadingResumes(false)
     }
-  }, [isLoggedIn])
+  }, [isDemo, isLoggedIn])
 
   useEffect(() => {
     loadSavedResumes()
   }, [loadSavedResumes])
 
+  useEffect(() => {
+    if (!isDemo) return
+    saveDemoResumeDraft({ data, resumeId, resumeTitle })
+  }, [isDemo, data, resumeId, resumeTitle])
+
+  useEffect(() => {
+    if (!isDemo) return
+    const draft = getDemoResumeDraft()
+    if (draft?.data) {
+      setData(draft.data)
+      setResumeId(draft.resumeId || null)
+      setResumeTitle(draft.resumeTitle || 'My Resume')
+    }
+  }, [isDemo])
+
   const loadResume = async (id) => {
+    if (isDemo) {
+      const resume = getDemoResume(id)
+      if (resume?.data) {
+        setData(resume.data)
+        setResumeId(resume.id)
+        setResumeTitle(resume.title || 'My Resume')
+        toast.success('Resume loaded from local demo storage')
+      }
+      return
+    }
     try {
       const res = await api.get(`/resume/${id}`)
       const resume = res.data.resume
@@ -186,6 +220,18 @@ export default function ResumeBuilderPage() {
   }
 
   const saveResume = async () => {
+    if (isDemo) {
+      setSaving(true)
+      try {
+        const saved = saveDemoResume({ id: resumeId, title: resumeTitle, data })
+        setResumeId(saved.id)
+        await loadSavedResumes()
+        toast.success('Resume saved locally on this device')
+      } finally {
+        setSaving(false)
+      }
+      return
+    }
     if (!isLoggedIn) {
       toast.error('Sign in to save resumes to your account')
       return
@@ -284,7 +330,7 @@ export default function ResumeBuilderPage() {
     }
   }
 
-  const downloadPDF = async () => {
+  const performDownload = async () => {
     setDownloading(true)
     try {
       const res = await api.post('/resume/generate-pdf', { data }, { responseType: 'blob' })
@@ -295,7 +341,7 @@ export default function ResumeBuilderPage() {
       a.download = `${(data.name || 'Resume').replace(/\s+/g, '_')}_Resume.pdf`
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
-      if (isLoggedIn) requestStatsRefresh()
+      requestStatsRefresh()
       toast.success('Resume downloaded!')
     } catch (err) {
       if (err.response?.data instanceof Blob) {
@@ -311,6 +357,11 @@ export default function ResumeBuilderPage() {
     } finally {
       setDownloading(false)
     }
+  }
+
+  const downloadPDF = async () => {
+    if (promptAuthIfDemo(performDownload)) return
+    await performDownload()
   }
 
   return (
@@ -338,19 +389,21 @@ export default function ResumeBuilderPage() {
               </button>
             </div>
             <div className="flex flex-col sm:flex-row gap-2">
-              <button onClick={saveResume} disabled={saving || !isLoggedIn}
+              <button onClick={saveResume} disabled={saving || (!isLoggedIn && !isDemo)}
                 className="btn-secondary text-sm py-2 px-4 flex-1 justify-center disabled:opacity-60">
                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-                {isLoggedIn ? 'Save to account' : 'Sign in to save'}
+                {isLoggedIn ? 'Save to account' : isDemo ? 'Save locally' : 'Sign in to save'}
               </button>
               <button onClick={startNewResume}
                 className="btn-secondary text-sm py-2 px-4 flex-1 justify-center">
                 <Plus size={14} /> New resume
               </button>
             </div>
-            {isLoggedIn && (
+            {(isLoggedIn || isDemo) && (
               <div className="card p-3 space-y-2">
-                <label className="block text-xs font-semibold text-gray-600">Your saved resumes</label>
+                <label className="block text-xs font-semibold text-gray-600">
+                  {isDemo ? 'Saved on this device' : 'Your saved resumes'}
+                </label>
                 {loadingResumes ? (
                   <p className="text-xs text-gray-400 flex items-center gap-2"><Loader2 size={12} className="animate-spin" /> Loading…</p>
                 ) : savedResumes.length === 0 ? (

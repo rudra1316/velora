@@ -13,6 +13,8 @@ import {
   GitMerge, Scissors, Archive, RotateCw, CheckCircle2, Loader2,
   PenLine,
 } from 'lucide-react'
+import { isDemoUser, isLoggedInSession } from '../utils/authSession.js'
+import { getDemoStats } from '../utils/demoStorage.js'
 
 const quickTools = [
   { icon: GitMerge, label: 'Merge PDF', desc: 'Combine files', href: '/tools/pdf?tool=merge', tone: 'emerald' },
@@ -81,7 +83,16 @@ function DashboardHome() {
   const { user, token } = useSelector(s => s.auth)
   const { stats: statsData, recentActivity, loading, syncing } = useSelector(s => s.stats)
 
-  const isLoggedIn = Boolean(token && user?.id)
+  const isLoggedIn = isLoggedInSession(token, user)
+  const isDemo = isDemoUser(user)
+  const demoStats = isDemo ? getDemoStats() : null
+  const demoActivity = demoStats?.recentActivity?.map(act => ({
+    id: act.id,
+    operation: act.operation,
+    action: act.label || act.operation,
+    createdAt: act.createdAt,
+  })) || []
+  const visibleActivity = isLoggedIn ? recentActivity : demoActivity
 
   const greeting = () => {
     const h = new Date().getHours()
@@ -115,6 +126,31 @@ function DashboardHome() {
       badge: `of ${formatStorage(statsData?.storageLimitBytes)} · ${statsData?.plan || user?.plan || 'free'}`,
       icon: TrendingUp,
     },
+  ] : isDemo ? [
+    {
+      label: 'Documents processed',
+      value: String(demoStats?.totalDocs ?? 0),
+      badge: demoStats?.docsToday ? `+${demoStats.docsToday} today` : 'Saved on this device',
+      icon: FileText,
+    },
+    {
+      label: 'Time saved',
+      value: '—',
+      badge: 'Sign in to track',
+      icon: Clock,
+    },
+    {
+      label: 'AI requests',
+      value: String(demoStats?.aiRequestsTotal ?? 0),
+      badge: 'Local demo chat',
+      icon: Zap,
+    },
+    {
+      label: 'Storage used',
+      value: 'Local',
+      badge: 'Demo mode · this browser',
+      icon: TrendingUp,
+    },
   ] : [
     { label: 'Documents processed', value: '—', badge: isLoggedIn ? 'Start a tool' : 'Sign in to track', icon: FileText },
     { label: 'Time saved', value: '—', badge: 'This week', icon: Clock },
@@ -142,7 +178,11 @@ function DashboardHome() {
                 ? (recentActivity.length
                   ? `You have ${recentActivity.length} recent action${recentActivity.length === 1 ? '' : 's'} in your workspace.`
                   : 'Pick a tool below to merge, edit, convert, or sign your documents.')
-                : 'Professional PDF tools in your browser — merge, edit, convert, and sign without uploading to the cloud.'}
+                : isDemo
+                  ? (visibleActivity.length
+                    ? `Demo mode — ${visibleActivity.length} action${visibleActivity.length === 1 ? '' : 's'} saved locally on this device.`
+                    : 'Demo mode — try tools freely. Your activity is saved locally until you sign in.')
+                  : 'Professional PDF tools in your browser — merge, edit, convert, and sign without uploading to the cloud.'}
             </p>
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">
@@ -254,20 +294,22 @@ function DashboardHome() {
                   <Loader2 size={20} className="animate-spin text-emerald-500 mb-2" />
                   <p>Loading activity…</p>
                 </div>
-              ) : recentActivity.length === 0 ? (
+              ) : visibleActivity.length === 0 ? (
                 <div className="empty-state">
                   <div className="empty-state-icon">
                     <Clock size={20} />
                   </div>
                   <p className="font-medium text-gray-700">
-                    {isLoggedIn ? 'No activity yet' : 'Sign in to track activity'}
+                    {isLoggedIn ? 'No activity yet' : isDemo ? 'No local activity yet' : 'Sign in to track activity'}
                   </p>
                   <p className="text-xs mt-1 max-w-[220px]">
                     {isLoggedIn
                       ? 'Use any PDF tool and your history will appear here.'
-                      : 'Create an account to save your workspace history.'}
+                      : isDemo
+                        ? 'Use any tool and your demo history will be saved on this device.'
+                        : 'Create an account to save your workspace history.'}
                   </p>
-                  {!isLoggedIn && (
+                  {!isLoggedIn && !isDemo && (
                     <Link to="/auth" className="mt-4 text-sm font-semibold text-emerald-600 hover:underline">
                       Sign in →
                     </Link>
@@ -275,7 +317,7 @@ function DashboardHome() {
                 </div>
               ) : (
                 <ul className="divide-y divide-gray-100">
-                  {recentActivity.map((act, i) => {
+                  {visibleActivity.map((act, i) => {
                     const Icon = OPERATION_ICONS[act.operation] || FileText
                     return (
                       <motion.li

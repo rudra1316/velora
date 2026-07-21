@@ -1,17 +1,20 @@
 import { useMemo } from 'react'
 import { useSelector } from 'react-redux'
 import { getPlanFeatures } from '../utils/planFeatures.js'
+import { isDemoUser } from '../utils/authSession.js'
 
 export default function usePlan() {
   const { user, token } = useSelector(s => s.auth)
   const { stats } = useSelector(s => s.stats)
 
-  const isLoggedIn = Boolean(token && user?.id)
+  const isLoggedIn = Boolean(token && user?.id && !isDemoUser(user))
+  const isDemo = isDemoUser(user)
   const features = getPlanFeatures()
 
   return useMemo(() => ({
     user,
     isLoggedIn,
+    isDemo,
     effectivePlan: 'free',
     features,
     isPaid: true,
@@ -22,5 +25,5 @@ export default function usePlan() {
     canUsePdfTool: () => ({ allowed: true }),
     canUseConverter: () => ({ allowed: true }),
     canUseFeature: () => ({ allowed: true, features }),
-  }), [user, isLoggedIn, stats, features])
+  }), [user, isLoggedIn, isDemo, stats, features])
 }

@@ -48,11 +48,23 @@ export default function SignaturePlacementCanvas({
   const pdfDocRef = useRef(null)
   const pdfBytesRef = useRef(null)
   const pdfFileKeyRef = useRef('')
+  const renderTaskRef = useRef(null)
+  const loadSeqRef = useRef(0)
   const onPositionChangeRef = useRef(onPositionChange)
   const pageMetricsRef = useRef({ width: 595, height: 842, scale: 1 })
   const screenPosRef = useRef({ left: 0, top: 0 })
   const scaledBoxWRef = useRef(boxWidthPdf * signatureScale)
   const scaledBoxHRef = useRef(boxHeightPdf * signatureScale)
+
+  const cancelActiveRender = useCallback(() => {
+    if (!renderTaskRef.current) return
+    try {
+      renderTaskRef.current.cancel()
+    } catch (_) {
+      // Ignore cancel errors from completed renders.
+    }
+    renderTaskRef.current = null
+  }, [])
 
   const [pageMetrics, setPageMetrics] = useState({ width: 595, height: 842, scale: 1 })
   const [loading, setLoading] = useState(true)
@@ -104,16 +116,20 @@ export default function SignaturePlacementCanvas({
     emitPdfPosition(screen.left, screen.top, metrics, boxW, boxH)
   }, [emitPdfPosition, scaledBoxW, scaledBoxH])
 
-  const renderPage = useCallback(async (pdf, pageNum, boxW, boxH) => {
+  const renderPage = useCallback(async (pdf, pageNum, boxW, boxH, seq) => {
     const canvas = canvasRef.current
     const container = containerRef.current
     if (!canvas || !container) {
       throw new Error('Preview is not ready yet. Please try again.')
     }
 
+    cancelActiveRender()
     await new Promise(resolve => requestAnimationFrame(resolve))
+    if (seq !== loadSeqRef.current) return false
 
     const page = await pdf.getPage(pageNum)
+    if (seq !== loadSeqRef.current) return false
+
     const viewport = page.getViewport({ scale: 1 })
     const containerWidth = Math.max(container.clientWidth || 320, 280)
     const nextScale = Math.min(containerWidth / viewport.width, 1.5)
@@ -126,7 +142,22 @@ export default function SignaturePlacementCanvas({
 
     const ctx = canvas.getContext('2d')
     ctx.clearRect(0, 0, canvas.width, canvas.height)
-    await page.render({ canvasContext: ctx, viewport: scaledViewport }).promise
+
+    const renderTask = page.render({ canvasContext: ctx, viewport: scaledViewport })
+    renderTaskRef.current = renderTask
+
+    try {
+      await renderTask.promise
+    } catch (err) {
+      if (err?.name === 'RenderingCancelledException') return false
+      throw err
+    } finally {
+      if (renderTaskRef.current === renderTask) {
+        renderTaskRef.current = null
+      }
+    }
+
+    if (seq !== loadSeqRef.current) return false
 
     const metrics = { width: viewport.width, height: viewport.height, scale: nextScale }
     setPageMetrics(metrics)
@@ -135,7 +166,8 @@ export default function SignaturePlacementCanvas({
     const pdfPos = defaultPdfPosition(viewport.width, viewport.height, boxW, boxH)
     const screen = pdfToScreen(pdfPos.x, pdfPos.y, viewport.height, nextScale, boxH)
     emitPdfPosition(screen.left, screen.top, metrics, boxW, boxH)
-  }, [emitPdfPosition])
+    return true
+  }, [cancelActiveRender, emitPdfPosition])
 
   const loadPdfPreview = useCallback(async () => {
     if (!pdfFile) {
@@ -144,6 +176,8 @@ export default function SignaturePlacementCanvas({
       return
     }
 
+    const seq = ++loadSeqRef.current
+    cancelActiveRender()
     setLoading(true)
     setError('')
 
@@ -154,30 +188,41 @@ export default function SignaturePlacementCanvas({
         pdfFileKeyRef.current = fileKey
         pdfDocRef.current = null
       }
+      if (seq !== loadSeqRef.current) return
 
       const pdfjsLib = await getPdfJs()
       if (!pdfDocRef.current) {
         pdfDocRef.current = await pdfjsLib.getDocument({ data: pdfBytesRef.current.slice(0) }).promise
       }
+      if (seq !== loadSeqRef.current) return
 
-      await renderPage(
+      const rendered = await renderPage(
         pdfDocRef.current,
         pageNumber,
         scaledBoxWRef.current,
         scaledBoxHRef.current,
+        seq,
       )
+      if (!rendered || seq !== loadSeqRef.current) return
     } catch (err) {
+      if (seq !== loadSeqRef.current) return
       console.error('Signature preview error:', err)
       setError(getUserErrorMessage(err, 'pdf'))
       onPositionChangeRef.current?.(null)
     } finally {
-      setLoading(false)
+      if (seq === loadSeqRef.current) {
+        setLoading(false)
+      }
     }
-  }, [pdfFile, pageNumber, renderPage])
+  }, [pdfFile, pageNumber, renderPage, cancelActiveRender])
 
   useEffect(() => {
     loadPdfPreview()
-  }, [loadPdfPreview])
+    return () => {
+      loadSeqRef.current += 1
+      cancelActiveRender()
+    }
+  }, [loadPdfPreview, cancelActiveRender])
 
   useEffect(() => {
     if (loading || error) return

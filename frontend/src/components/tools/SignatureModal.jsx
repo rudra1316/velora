@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
+import { loadPersonalSignature as fetchPersonalSignature } from '../../services/userDataService.js'
 import {
-  loadPersonalSignature as fetchPersonalSignature,
-  savePersonalSignature as persistPersonalSignature,
-} from '../../services/userDataService.js'
-import {
-  Type, PenLine, Upload, Crown, Stamp, Pencil,
+  Type, PenLine, Upload, Stamp, Pencil,
   GripVertical, Award,
 } from 'lucide-react'
 import SignaturePlacementCanvas from './SignaturePlacementCanvas.jsx'
 import CloseButton from '../ui/CloseButton.jsx'
+import useAuthPrompt from '../../hooks/useAuthPrompt.jsx'
+import { isDemoUser } from '../../utils/authSession.js'
 
 const SIGNATURE_STYLES = [
   { id: 'classic', label: 'Classic Script', fontFamily: 'Georgia, serif', fontStyle: 'italic' },
@@ -54,7 +52,8 @@ function getInitials(name) {
 }
 
 export default function SignatureModal({ open, onClose, onApply, user, defaultName = '', totalPages = 1, pdfFile = null }) {
-  const isPremium = true
+  const { promptAuthIfDemo } = useAuthPrompt()
+  const isDemo = isDemoUser(user)
 
   const [signatureKind, setSignatureKind] = useState('simple')
   const [activeTab, setActiveTab] = useState('signature')
@@ -88,13 +87,13 @@ export default function SignatureModal({ open, onClose, onApply, user, defaultNa
     setSignatureScale(1)
     setSignatureRotation(0)
     setQuickPosition(null)
-    if (!isPremium || !user?.id) return
+    if (!user?.id || isDemo) return
     fetchPersonalSignature().then(saved => {
       if (!saved) return
       if (saved.uploadPreview) setUploadPreview(saved.uploadPreview)
       if (saved.drawDataUrl) setDrawDataUrl(saved.drawDataUrl)
     }).catch(() => {})
-  }, [open, defaultName, user, isPremium])
+  }, [open, defaultName, user, isDemo])
 
   useEffect(() => {
     if (inputMode === 'draw' && canvasRef.current) {
@@ -160,10 +159,6 @@ export default function SignatureModal({ open, onClose, onApply, user, defaultNa
   }
 
   const handleUpload = (e) => {
-    if (!isPremium) {
-      toast.error('Upload signature is a premium feature')
-      return
-    }
     const file = e.target.files?.[0]
     if (!file || !file.type.startsWith('image/')) {
       toast.error('Upload a PNG or JPG signature image')
@@ -172,30 +167,6 @@ export default function SignatureModal({ open, onClose, onApply, user, defaultNa
     const reader = new FileReader()
     reader.onload = () => setUploadPreview(String(reader.result || ''))
     reader.readAsDataURL(file)
-  }
-
-  const savePersonal = async () => {
-    if (!isPremium) {
-      toast.error('Personal saved signatures are for premium users')
-      return
-    }
-    if (!user?.id) {
-      toast.error('Sign in to save your personal signature')
-      return
-    }
-    try {
-      await persistPersonalSignature({
-        uploadPreview,
-        drawDataUrl,
-        fullName,
-        initials,
-        styleId,
-        color,
-      })
-      toast.success('Personal signature saved!')
-    } catch (_) {
-      toast.error('Could not save signature to your account')
-    }
   }
 
   const pageCount = Math.max(1, Number(totalPages) || 1)
@@ -245,14 +216,6 @@ export default function SignatureModal({ open, onClose, onApply, user, defaultNa
   }
 
   const handleApply = () => {
-    if (signatureKind === 'digital' && !isPremium) {
-      toast.error('Digital signature requires a Pro plan')
-      return
-    }
-    if (activeTab === 'stamp' && !isPremium) {
-      toast.error('Company stamp requires a premium plan')
-      return
-    }
     if (inputMode === 'upload' && !uploadPreview) {
       toast.error('Upload your signature image first')
       return
@@ -270,7 +233,7 @@ export default function SignatureModal({ open, onClose, onApply, user, defaultNa
       return
     }
 
-    onApply({
+    const config = {
       signatureKind,
       activeTab,
       inputMode,
@@ -289,7 +252,16 @@ export default function SignatureModal({ open, onClose, onApply, user, defaultNa
       includeName,
       drawDataUrl: inputMode === 'draw' ? drawDataUrl : null,
       uploadDataUrl: inputMode === 'upload' ? uploadPreview : null,
-    })
+    }
+
+    if (promptAuthIfDemo(() => {
+      onApply(config)
+      onClose()
+    })) {
+      return
+    }
+
+    onApply(config)
     onClose()
   }
 
@@ -337,16 +309,15 @@ export default function SignatureModal({ open, onClose, onApply, user, defaultNa
                   }`}>
                   <PenLine size={22} className={signatureKind === 'simple' ? 'text-emerald-600' : 'text-gray-400'} />
                   <p className="mt-2 text-sm font-bold text-gray-900">Simple Signature</p>
-                  <p className="text-xs text-gray-500">Free · Type, draw, or styles</p>
+                  <p className="text-xs text-gray-500">Type, draw, or styles</p>
                 </button>
-                <button type="button" onClick={() => isPremium ? setSignatureKind('digital') : toast.error('Digital signature is premium')}
-                  className={`relative rounded-xl border-2 p-4 text-left transition-all ${
+                <button type="button" onClick={() => setSignatureKind('digital')}
+                  className={`rounded-xl border-2 p-4 text-left transition-all ${
                     signatureKind === 'digital' ? 'border-emerald-500 bg-emerald-50' : 'border-gray-200 hover:border-emerald-200'
-                  } ${!isPremium ? 'opacity-80' : ''}`}>
-                  {!isPremium && <Crown size={14} className="absolute right-3 top-3 text-amber-500" />}
+                  }`}>
                   <Award size={22} className={signatureKind === 'digital' ? 'text-emerald-600' : 'text-gray-400'} />
                   <p className="mt-2 text-sm font-bold text-gray-900">Digital Signature</p>
-                  <p className="text-xs text-gray-500">Premium · Verified-style seal</p>
+                  <p className="text-xs text-gray-500">Verified-style seal</p>
                 </button>
               </div>
             </div>
@@ -356,19 +327,17 @@ export default function SignatureModal({ open, onClose, onApply, user, defaultNa
               {[
                 { id: 'signature', label: 'Signature', icon: PenLine },
                 { id: 'initials', label: 'Initials', icon: Type },
-                { id: 'stamp', label: 'Company Stamp', icon: Stamp, premium: true },
+                { id: 'stamp', label: 'Company Stamp', icon: Stamp },
               ].map(tab => {
                 const Icon = tab.icon
-                const locked = tab.premium && !isPremium
                 return (
                   <button key={tab.id} type="button"
-                    onClick={() => locked ? toast.error('Company stamp is premium') : setActiveTab(tab.id)}
+                    onClick={() => setActiveTab(tab.id)}
                     className={`relative flex items-center gap-2 pb-3 text-sm font-semibold transition-colors ${
                       activeTab === tab.id ? 'text-emerald-700' : 'text-gray-500 hover:text-gray-700'
                     }`}>
                     <Icon size={15} />
                     {tab.label}
-                    {tab.premium && !isPremium && <Crown size={12} className="text-amber-500" />}
                     {activeTab === tab.id && <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-emerald-500" />}
                   </button>
                 )
@@ -382,18 +351,16 @@ export default function SignatureModal({ open, onClose, onApply, user, defaultNa
                   {[
                     { id: 'type', icon: Type, label: 'Type' },
                     { id: 'draw', icon: PenLine, label: 'Draw' },
-                    { id: 'upload', icon: Upload, label: 'Upload', premium: true },
+                    { id: 'upload', icon: Upload, label: 'Upload' },
                   ].map(mode => {
                     const Icon = mode.icon
-                    const locked = mode.premium && !isPremium
                     return (
                       <button key={mode.id} type="button" title={mode.label}
-                        onClick={() => locked ? toast.error('Upload is premium — save your personal signature') : setInputMode(mode.id)}
-                        className={`relative flex h-10 w-10 items-center justify-center rounded-lg border ${
+                        onClick={() => setInputMode(mode.id)}
+                        className={`flex h-10 w-10 items-center justify-center rounded-lg border ${
                           inputMode === mode.id ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-gray-200 text-gray-500'
                         }`}>
                         <Icon size={16} />
-                        {mode.premium && !isPremium && <Crown size={10} className="absolute -right-1 -top-1 text-amber-500" />}
                       </button>
                     )
                   })}
@@ -438,7 +405,7 @@ export default function SignatureModal({ open, onClose, onApply, user, defaultNa
                     </div>
                   )}
 
-                  {inputMode === 'upload' && isPremium && (
+                  {inputMode === 'upload' && (
                     <div className="rounded-xl border-2 border-dashed border-gray-200 p-4 text-center">
                       {uploadPreview ? (
                         <img src={uploadPreview} alt="Signature" className="mx-auto max-h-28 object-contain" />
@@ -480,7 +447,7 @@ export default function SignatureModal({ open, onClose, onApply, user, defaultNa
               </div>
             )}
 
-            {activeTab === 'stamp' && isPremium && (
+            {activeTab === 'stamp' && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Stamp Text</label>
                 <input value={companyStampText} onChange={e => setCompanyStampText(e.target.value)}
@@ -570,25 +537,6 @@ export default function SignatureModal({ open, onClose, onApply, user, defaultNa
                 Include printed name on PDF
               </label>
             </div>
-
-            {isPremium && (
-              <div className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                <p className="flex items-center gap-2 font-semibold"><Crown size={14} /> Premium personal signature</p>
-                <p className="mt-1 text-xs opacity-80">Save your draw/upload signature for reuse on any document.</p>
-                <button type="button" onClick={savePersonal}
-                  className="mt-2 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-600">
-                  Save Personal Signature
-                </button>
-              </div>
-            )}
-
-            {!isPremium && (
-              <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
-                <p className="flex items-center gap-2 font-semibold text-gray-800"><Crown size={14} className="text-amber-500" /> Upgrade for personal signature</p>
-                <p className="mt-1 text-xs">Premium users get upload, digital signature, company stamp, and saved personal signatures.</p>
-                <Link to="/pricing" className="mt-2 inline-block text-xs font-bold text-emerald-600 hover:underline">View plans →</Link>
-              </div>
-            )}
           </div>
 
           <div className="flex justify-end border-t border-gray-100 px-4 py-3 sm:px-5 sm:py-4 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

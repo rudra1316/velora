@@ -9,27 +9,30 @@ import {
   Table2, FileCode, ImageIcon, Zap,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { runBrowserConversion } from '../utils/converterEngine.js'
+import { runBrowserConversion, downloadBytes } from '../utils/converterEngine.js'
 import { getUserErrorMessage, sanitizeUserMessage } from '../utils/userError.js'
 import { logDocumentActivity, fetchDocumentHistory } from '../services/activityService.js'
 import { useSelector } from 'react-redux'
+import useAuthPrompt from '../hooks/useAuthPrompt.jsx'
+import { isLoggedInSession, isDemoUser } from '../utils/authSession.js'
+import { appendDemoConverterHistory, getDemoConverterHistory } from '../utils/demoStorage.js'
 
 const conversions = [
-  { id: 'img2pdf', from: 'JPG', to: 'PDF', icon: FileImage, color: 'sky', accept: { 'image/jpeg': ['.jpg', '.jpeg'] }, engine: 'browser' },
+  { id: 'img2pdf', from: 'JPG', to: 'PDF', icon: FileImage, color: 'sky', accept: { 'image/jpeg': ['.jpg', '.jpeg'], 'image/jpg': ['.jpg', '.jpeg'] }, engine: 'browser' },
   { id: 'img2pdf', from: 'PNG', to: 'PDF', icon: FileImage, color: 'cyan', accept: { 'image/png': ['.png'] }, engine: 'browser' },
   { id: 'img2pdf', from: 'WebP', to: 'PDF', icon: FileImage, color: 'teal', accept: { 'image/webp': ['.webp'] }, engine: 'browser' },
   { id: 'img2pdf', from: 'GIF', to: 'PDF', icon: FileImage, color: 'violet', accept: { 'image/gif': ['.gif'] }, engine: 'browser' },
   { id: 'imgs2pdf', from: 'Multi Image', to: 'PDF', icon: Files, color: 'amber', accept: { 'image/*': ['.jpg', '.jpeg', '.png', '.webp', '.gif'] }, multi: true, engine: 'browser' },
-  { id: 'csv2pdf', from: 'CSV', to: 'PDF', icon: Table2, color: 'lime', accept: { 'text/csv': ['.csv'], 'application/vnd.ms-excel': ['.csv'] }, engine: 'browser' },
-  { id: 'html2pdf', from: 'HTML', to: 'PDF', icon: FileCode, color: 'pink', accept: { 'text/html': ['.html', '.htm'] }, engine: 'browser' },
+  { id: 'csv2pdf', from: 'CSV', to: 'PDF', icon: Table2, color: 'lime', accept: { 'text/csv': ['.csv'], 'application/vnd.ms-excel': ['.csv'], 'text/plain': ['.csv'], 'application/csv': ['.csv'] }, engine: 'browser' },
+  { id: 'html2pdf', from: 'HTML', to: 'PDF', icon: FileCode, color: 'pink', accept: { 'text/html': ['.html', '.htm'], 'text/plain': ['.html', '.htm'] }, engine: 'browser' },
   { id: 'pdf2jpg', from: 'PDF', to: 'JPG', icon: ImageIcon, color: 'orange', accept: { 'application/pdf': ['.pdf'] }, engine: 'browser', hasOptions: true },
   { id: 'pdf2png', from: 'PDF', to: 'PNG', icon: ImageIcon, color: 'indigo', accept: { 'application/pdf': ['.pdf'] }, engine: 'browser', hasOptions: true },
   { id: 'pdf2word', from: 'PDF', to: 'Word', icon: BookOpen, color: 'green', accept: { 'application/pdf': ['.pdf'] }, engine: 'browser' },
   { id: 'pdf2ppt', from: 'PDF', to: 'PowerPoint', icon: Presentation, color: 'purple', accept: { 'application/pdf': ['.pdf'] }, engine: 'browser' },
   { id: 'pdf2excel', from: 'PDF', to: 'Excel (CSV)', icon: Table2, color: 'emerald', accept: { 'application/pdf': ['.pdf'] }, engine: 'browser' },
-  { id: 'word2pdf', from: 'Word', to: 'PDF', icon: BookOpen, color: 'blue', accept: { 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'] }, engine: 'browser' },
-  { id: 'ppt2pdf', from: 'PowerPoint', to: 'PDF', icon: Presentation, color: 'orange', accept: { 'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['.pptx'] }, engine: 'browser' },
-  { id: 'excel2pdf', from: 'Excel', to: 'PDF', icon: Table2, color: 'green', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] }, engine: 'browser' },
+  { id: 'word2pdf', from: 'Word', to: 'PDF', icon: BookOpen, color: 'blue', accept: { 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'], 'application/octet-stream': ['.docx'] }, engine: 'browser' },
+  { id: 'ppt2pdf', from: 'PowerPoint', to: 'PDF', icon: Presentation, color: 'orange', accept: { 'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['.pptx'], 'application/octet-stream': ['.pptx'] }, engine: 'browser' },
+  { id: 'excel2pdf', from: 'Excel', to: 'PDF', icon: Table2, color: 'green', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'], 'application/octet-stream': ['.xlsx'] }, engine: 'browser' },
 ]
 
 const iconStyles = {
@@ -54,8 +57,8 @@ function formatBytes(bytes) {
   return `${(b / 1024).toFixed(1)} KB`
 }
 
-function isImagePdfConversion(conv) {
-  return conv?.id === 'img2pdf' && ['JPG', 'PNG'].includes(conv.from)
+function isImageToPdfConversion(conv) {
+  return conv?.id === 'img2pdf' || conv?.id === 'imgs2pdf'
 }
 
 function OrientationIcon({ landscape }) {
@@ -91,6 +94,7 @@ function ImageToPdfOptions({
   pageSize, setPageSize,
   margin, setMargin,
   mergeImages, setMergeImages,
+  showMerge = true,
 }) {
   const optionBtn = (active) =>
     `flex flex-1 flex-col items-center justify-center rounded-xl px-3 py-3 text-xs font-semibold transition-all ${
@@ -147,15 +151,17 @@ function ImageToPdfOptions({
         </div>
       </div>
 
-      <label className="flex cursor-pointer items-center gap-2.5">
-        <input
-          type="checkbox"
-          checked={mergeImages}
-          onChange={e => setMergeImages(e.target.checked)}
-          className="h-5 w-5 rounded border-gray-300 text-emerald-600 accent-emerald-600 focus:ring-emerald-500"
-        />
-        <span className="text-sm text-gray-700">Merge all images in one PDF file</span>
-      </label>
+      {showMerge && (
+        <label className="flex cursor-pointer items-center gap-2.5">
+          <input
+            type="checkbox"
+            checked={mergeImages}
+            onChange={e => setMergeImages(e.target.checked)}
+            className="h-5 w-5 rounded border-gray-300 text-emerald-600 accent-emerald-600 focus:ring-emerald-500"
+          />
+          <span className="text-sm text-gray-700">Merge all images in one PDF file</span>
+        </label>
+      )}
     </div>
   )
 }
@@ -211,7 +217,9 @@ function LiveProgress({ progress, processing }) {
 
 export default function ConverterPage() {
   const { user, token } = useSelector(s => s.auth)
-  const isLoggedIn = Boolean(token && user?.id)
+  const isLoggedIn = isLoggedInSession(token, user)
+  const isDemo = isDemoUser(user)
+  const { promptAuthIfDemo } = useAuthPrompt()
   const [searchParams, setSearchParams] = useSearchParams()
   const [selected, setSelected] = useState(null)
   const [files, setFiles] = useState([])
@@ -230,6 +238,10 @@ export default function ConverterPage() {
   const deepLinked = Boolean(searchParams.get('from') && searchParams.get('to'))
 
   useEffect(() => {
+    if (isDemo) {
+      setHistory(getDemoConverterHistory())
+      return
+    }
     if (!isLoggedIn) {
       setHistory([])
       return
@@ -248,7 +260,7 @@ export default function ConverterPage() {
           at: new Date(doc.createdAt).toLocaleTimeString(),
         })))
     }).catch(() => {})
-  }, [isLoggedIn, user?.id])
+  }, [isDemo, isLoggedIn, user?.id])
 
   useEffect(() => {
     const from = searchParams.get('from')
@@ -284,13 +296,18 @@ export default function ConverterPage() {
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    multiple: selected?.multi || (isImagePdfConversion(selected) && mergeImages),
+    multiple: selected?.multi || (selected?.id === 'img2pdf' && mergeImages),
     accept: selected?.accept,
   })
 
   const handleConvert = async () => {
+    if (!selected) { toast.error('Select a conversion type first'); return }
     if (!files.length) { toast.error('Please upload a file first'); return }
+    if (promptAuthIfDemo(runConvert)) return
+    await runConvert()
+  }
 
+  const runConvert = async () => {
     setProcessing(true)
     setResult(null)
     setConversionError(null)
@@ -328,7 +345,11 @@ export default function ConverterPage() {
         engine: 'browser',
         at: new Date().toLocaleTimeString(),
       }
-      setHistory(prev => [historyEntry, ...prev].slice(0, 8))
+      setHistory(prev => {
+        const next = [historyEntry, ...prev].slice(0, 8)
+        if (isDemo) appendDemoConverterHistory(historyEntry)
+        return next
+      })
       if (isLoggedIn) {
         await logDocumentActivity(selected.id, {
           fileCount: files.length,
@@ -344,6 +365,9 @@ export default function ConverterPage() {
       toast.success('Converted & downloaded!')
     } catch (err) {
       let message = getUserErrorMessage(err, 'conversion')
+      if (/font|unicode|character|glyph/i.test(String(err?.message || ''))) {
+        message = getUserErrorMessage(err, 'conversionUnicode')
+      }
       if (err.response?.data instanceof Blob) {
         try {
           const text = await err.response.data.text()
@@ -357,6 +381,13 @@ export default function ConverterPage() {
     } finally {
       setProcessing(false)
     }
+  }
+
+  const handleDownloadAgain = () => {
+    if (!result?.bytes) return
+    if (promptAuthIfDemo(() => downloadBytes(result.bytes, result.filename, result.mime))) return
+    downloadBytes(result.bytes, result.filename, result.mime)
+    toast.success('Download started')
   }
 
   return (
@@ -456,7 +487,7 @@ export default function ConverterPage() {
                 </div>
               )}
 
-              {isImagePdfConversion(selected) && (
+              {isImageToPdfConversion(selected) && (
                 <ImageToPdfOptions
                   orientation={orientation}
                   setOrientation={setOrientation}
@@ -469,10 +500,11 @@ export default function ConverterPage() {
                     setMergeImages(value)
                     if (!value && files.length > 1) setFiles([files[0]])
                   }}
+                  showMerge={selected.id === 'img2pdf'}
                 />
               )}
 
-              {['csv2pdf', 'imgs2pdf', 'word2pdf', 'excel2pdf'].includes(selected.id) && (
+              {['csv2pdf', 'html2pdf', 'imgs2pdf', 'word2pdf', 'excel2pdf'].includes(selected.id) && (
                 <div className="mb-4">
                   <label className="block text-xs font-semibold text-gray-600 mb-1">Page size</label>
                   <select value={pageSize} onChange={e => setPageSize(e.target.value)} className="input-field py-2 text-sm max-w-xs">
@@ -489,7 +521,7 @@ export default function ConverterPage() {
                 <p className="text-sm sm:text-base font-semibold text-gray-800">
                   {isDragActive
                     ? 'Drop here!'
-                    : `Upload ${selected.from} file${(selected.multi || (isImagePdfConversion(selected) && mergeImages)) ? 's' : ''}`}
+                    : `Upload ${selected.from} file${(selected.multi || (selected.id === 'img2pdf' && mergeImages)) ? 's' : ''}`}
                 </p>
                 <p className="text-xs sm:text-sm text-gray-500 mt-1">Drag & drop or tap to browse</p>
               </div>
@@ -527,12 +559,18 @@ export default function ConverterPage() {
 
               {result && !processing && (
                 <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }}
-                  className="mt-4 flex items-center gap-3 p-4 bg-emerald-50 rounded-xl border border-emerald-200">
+                  className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3 p-4 bg-emerald-50 rounded-xl border border-emerald-200">
                   <CheckCircle2 size={20} className="text-emerald-500 shrink-0" />
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="text-sm font-bold text-emerald-800">Conversion complete!</p>
                     <p className="text-xs text-gray-500 truncate">{result.filename} · {formatBytes(result.size)}</p>
                   </div>
+                  {result.bytes && (
+                    <button type="button" onClick={handleDownloadAgain}
+                      className="btn-secondary text-xs py-2 px-3 shrink-0 justify-center">
+                      <Download size={14} /> Download again
+                    </button>
+                  )}
                 </motion.div>
               )}
             </motion.div>

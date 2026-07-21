@@ -1,6 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom'
 import { useSelector } from 'react-redux'
-import { isLoggedInSession } from '../../utils/authSession.js'
+import { hasAppAccess } from '../../utils/authSession.js'
 
 export default function ProtectedRoute({ children }) {
   const { token, user, sessionChecked } = useSelector(s => s.auth)
@@ -14,7 +14,7 @@ export default function ProtectedRoute({ children }) {
     )
   }
 
-  if (!isLoggedInSession(token, user)) {
+  if (!hasAppAccess(token, user)) {
     return <Navigate to="/" replace state={{ from: location.pathname }} />
   }
 

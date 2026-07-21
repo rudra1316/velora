@@ -45,7 +45,7 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    include: ['@pdf-lib/fontkit', 'regenerator-runtime'],
+    include: ['@pdf-lib/fontkit', 'regenerator-runtime', 'tesseract.js'],
   },
   server: {
     port: 3000,

@@ -16,6 +16,7 @@ import { detectFontForText, embedPdfFont } from '../utils/pdfEditorFonts.js'
 import EditableTextBlock from '../components/pdf-editor/EditableTextBlock.jsx'
 import TextFormatToolbar from '../components/pdf-editor/TextFormatToolbar.jsx'
 import { useBreakpoint } from '../hooks/useBreakpoint.js'
+import useAuthPrompt from '../hooks/useAuthPrompt.jsx'
 
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2]
 const RENDER_SCALE = 1.5
@@ -72,6 +73,7 @@ export default function PdfEditorPage() {
   const pageMetricsRef = useRef([])
   const breakpoint = useBreakpoint()
   const isCompact = breakpoint !== 'desktop'
+  const { promptAuthIfDemo } = useAuthPrompt()
 
   const getCanvasPoint = (e) => {
     const canvas = canvasRef.current
@@ -458,7 +460,7 @@ export default function PdfEditorPage() {
     }
   }
 
-  const handleSaveAndDownload = async () => {
+  const saveAndDownloadWork = async () => {
     if (!pdfBytes) return
     setLoading(true)
     try {
@@ -550,13 +552,16 @@ export default function PdfEditorPage() {
       }
 
       const finalBytes = await newDoc.save()
-      const blob = new Blob([finalBytes], { type: 'application/pdf' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `edited_${pdfFile.name}`
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      const triggerDownload = () => {
+        const blob = new Blob([finalBytes], { type: 'application/pdf' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `edited_${pdfFile.name}`
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+      }
+      triggerDownload()
       await logDocumentActivity('pdf-edit', {
         metadata: { filename: `edited_${pdfFile.name}` },
       })
@@ -567,6 +572,12 @@ export default function PdfEditorPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const handleSaveAndDownload = async () => {
+    if (!pdfBytes) return
+    if (promptAuthIfDemo(saveAndDownloadWork)) return
+    await saveAndDownloadWork()
   }
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({

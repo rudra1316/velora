@@ -93,9 +93,8 @@ export async function pagesToDocx(pages, sourceName = 'document') {
 }
 
 export async function pdfToWordWithOcr(file, options = {}) {
-  const forceOcr = Boolean(options.useOcr)
   const textPages = await extractPdfTextPages(file)
-  const shouldOcr = forceOcr || pdfNeedsOcr(textPages)
+  const shouldOcr = options.useOcr === true || pdfNeedsOcr(textPages)
 
   if (!shouldOcr) {
     const result = await pagesToDocx(textPages, file.name)

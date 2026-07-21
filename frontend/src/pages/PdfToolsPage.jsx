@@ -8,6 +8,8 @@ import DashboardLayout from '../components/layout/DashboardLayout.jsx'
 import SignatureModal from '../components/tools/SignatureModal.jsx'
 import PageNumberPreviewPanel from '../components/tools/PageNumberPreviewPanel.jsx'
 import { applySignatureToPdf } from '../utils/signaturePdf.js'
+import useAuthPrompt from '../hooks/useAuthPrompt.jsx'
+import { isLoggedInSession, isDemoUser } from '../utils/authSession.js'
 import {
   unlockPdfClient,
   protectPdfClient,
@@ -624,7 +626,14 @@ export default function PdfToolsPage() {
   const [pageNumColor, setPageNumColor] = useState('#333333')
   const dispatch = useDispatch()
   const { user, token } = useSelector(s => s.auth)
-  const isLoggedIn = Boolean(token && user?.id)
+  const isLoggedIn = isLoggedInSession(token, user)
+  const isDemo = isDemoUser(user)
+  const { promptAuthIfDemo } = useAuthPrompt()
+
+  const tryDownload = (blob, name) => {
+    downloadBlob(blob, name)
+    return true
+  }
 
   useEffect(() => {
     const requestedTool = searchParams.get('tool')
@@ -634,8 +643,8 @@ export default function PdfToolsPage() {
   }, [searchParams])
 
   useEffect(() => {
-    if (isLoggedIn) dispatch(loadPdfHistory())
-  }, [dispatch, isLoggedIn, user?.id])
+    if (isLoggedIn || isDemo) dispatch(loadPdfHistory())
+  }, [dispatch, isLoggedIn, isDemo, user?.id])
 
   const logToolActivity = (tool, filename, fileCount) => {
     const operation = tool === 'pagenums' ? 'pagenumbers' : tool
@@ -716,14 +725,7 @@ export default function PdfToolsPage() {
     setRedactDetectAadhaar(true)
   }
 
-  const handleProcess = async () => {
-    if (activeTool === 'compare') {
-      if (files.length < 2) { toast.error('Upload two PDF files to compare'); return }
-    } else if (!files.length) {
-      toast.error('Please upload at least one PDF file')
-      return
-    }
-
+  const runProcess = async () => {
     setProcessing(true)
     setDone(false)
     setSplitResult(null)
@@ -736,12 +738,12 @@ export default function PdfToolsPage() {
           if (files.length < 2) { toast.error('Select at least 2 PDFs to merge'); setProcessing(false); return }
           blob = await mergePdfsClient(files)
           filename = 'merged.pdf'
-          downloadBlob(blob, filename)
+          tryDownload(blob, filename)
           break
         case 'rotate':
           blob = await rotatePdfClient(files[0], rotateAngle)
           filename = `rotated_${files[0].name}`
-          downloadBlob(blob, filename)
+          tryDownload(blob, filename)
           break
         case 'watermark':
           blob = await addWatermarkClient(files[0], {
@@ -756,7 +758,7 @@ export default function PdfToolsPage() {
             color: watermarkColor,
           })
           filename = `watermarked_${files[0].name}`
-          downloadBlob(blob, filename)
+          tryDownload(blob, filename)
           break
         case 'pagenums':
           if (pageNumFrom > pageNumTo) {
@@ -780,7 +782,7 @@ export default function PdfToolsPage() {
             color: pageNumColor,
           })
           filename = `numbered_${files[0].name}`
-          downloadBlob(blob, filename)
+          tryDownload(blob, filename)
           break
         case 'split': {
           const parts = await splitPdfClient(files[0], splitMode, {
@@ -790,7 +792,7 @@ export default function PdfToolsPage() {
             sizeUnit: splitSizeUnit,
           })
           for (const part of parts) {
-            await downloadBlob(part.blob, part.label)
+            tryDownload(part.blob, part.label)
           }
           setSplitResult(parts)
           filename = `split (${parts.length} files)`
@@ -802,7 +804,7 @@ export default function PdfToolsPage() {
           blob = compressed.blob
           filename = `compressed_${files[0].name}`
           setCompressionInfo(compressed)
-          downloadBlob(blob, filename)
+          tryDownload(blob, filename)
           break
         }
         case 'delete': {
@@ -810,7 +812,7 @@ export default function PdfToolsPage() {
           const deleted = await deletePagesClient(files[0], pages)
           blob = deleted.blob
           filename = `pages_deleted_${files[0].name}`
-          downloadBlob(blob, filename)
+          tryDownload(blob, filename)
           toast.success(`Deleted pages: ${deleted.deletedPages.join(', ')}`)
           break
         }
@@ -818,7 +820,7 @@ export default function PdfToolsPage() {
           const reordered = await reorderPagesClient(files[0], reorderPagesInput)
           blob = reordered.blob
           filename = `reordered_${files[0].name}`
-          downloadBlob(blob, filename)
+          tryDownload(blob, filename)
           toast.success(`Pages reordered: ${reordered.order.join(' → ')}`)
           break
         }
@@ -826,7 +828,7 @@ export default function PdfToolsPage() {
           const unlocked = await unlockPdfClient(files[0], unlockPassword)
           blob = unlocked.blob
           filename = unlocked.filename
-          downloadBlob(blob, filename)
+          tryDownload(blob, filename)
           toast.success('PDF unlocked successfully')
           break
         }
@@ -838,7 +840,7 @@ export default function PdfToolsPage() {
           })
           blob = protectedPdf.blob
           filename = protectedPdf.filename
-          downloadBlob(blob, filename)
+          tryDownload(blob, filename)
           toast.success('PDF protected with password')
           break
         }
@@ -855,7 +857,7 @@ export default function PdfToolsPage() {
           blob = redacted.blob
           filename = redacted.filename
           setRedactInfo(redacted)
-          downloadBlob(blob, filename)
+          tryDownload(blob, filename)
           toast.success(`Redacted ${redacted.redactionCount} text block${redacted.redactionCount === 1 ? '' : 's'}`)
           break
         }
@@ -873,7 +875,7 @@ export default function PdfToolsPage() {
       }
       setDone(true)
       logToolActivity(activeTool, filename, activeTool === 'compare' ? 2 : files.length)
-      if (!['split', 'compare', 'unlock', 'protect', 'redact', 'delete', 'reorder'].includes(activeTool)) {
+      if (activeTool !== 'compare' && !['split', 'unlock', 'protect', 'redact', 'delete', 'reorder'].includes(activeTool)) {
         toast.success('Done! File downloaded successfully')
       }
     } catch (err) {
@@ -884,15 +886,28 @@ export default function PdfToolsPage() {
     }
   }
 
+  const handleProcess = async () => {
+    if (activeTool === 'compare') {
+      if (files.length < 2) { toast.error('Upload two PDF files to compare'); return }
+      await runProcess()
+      return
+    }
+    if (!files.length) {
+      toast.error('Please upload at least one PDF file')
+      return
+    }
+    if (promptAuthIfDemo(runProcess)) return
+    await runProcess()
+  }
+
   const originalFileSize = files[0] ? formatBytes(files[0].size) : null
 
-  const handleSignatureApply = async (config) => {
-    if (!files.length) return
+  const runSignatureApply = async (config) => {
     setProcessing(true)
     try {
       const signed = await applySignatureToPdf(files[0], config)
       const filename = `signed_${files[0].name}`
-      downloadBlob(signed.blob, filename)
+      tryDownload(signed.blob, filename)
       setDone(true)
       logToolActivity('sign', filename, 1)
       toast.success(`Signature placed on page ${signed.pageNumber}`)
@@ -902,6 +917,12 @@ export default function PdfToolsPage() {
     } finally {
       setProcessing(false)
     }
+  }
+
+  const handleSignatureApply = async (config) => {
+    if (!files.length) return
+    if (promptAuthIfDemo(() => runSignatureApply(config))) return
+    await runSignatureApply(config)
   }
 
   return (

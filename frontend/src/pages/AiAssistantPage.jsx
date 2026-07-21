@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { addMessage, setLoading, clearChat, setUserChat } from '../redux/slices/aiSlice.js'
+import { addMessage, setLoading, clearChat, setUserChat, setMessages } from '../redux/slices/aiSlice.js'
 import { motion } from 'framer-motion'
 import DashboardLayout from '../components/layout/DashboardLayout.jsx'
 import api from '../services/api.js'
@@ -12,6 +12,8 @@ import {
 import toast from 'react-hot-toast'
 import { getUserErrorMessage } from '../utils/userError.js'
 import PlanGate from '../components/plan/PlanGate.jsx'
+import { isDemoUser, isLoggedInSession } from '../utils/authSession.js'
+import { getDemoAiChat, saveDemoAiChat } from '../utils/demoStorage.js'
 
 const quickPrompts = [
   { icon: FileSearch, text: 'Summarize a document', prompt: 'Summarize the key points of a typical business contract and explain each section.' },
@@ -81,7 +83,21 @@ export default function AiAssistantPage() {
   const [historyLoading, setHistoryLoading] = useState(false)
   const bottomRef = useRef(null)
 
-  const isLoggedIn = Boolean(token && user?.id)
+  const isLoggedIn = isLoggedInSession(token, user)
+  const isDemo = isDemoUser(user)
+
+  useEffect(() => {
+    if (!isDemo) return
+    const saved = getDemoAiChat()
+    if (saved?.length) {
+      dispatch(setMessages(saved))
+    }
+  }, [isDemo, dispatch])
+
+  useEffect(() => {
+    if (!isDemo || messages.length === 0) return
+    saveDemoAiChat(messages)
+  }, [isDemo, messages])
 
   const loadPersonalChat = useCallback(async () => {
     if (!isLoggedIn) {
@@ -134,6 +150,12 @@ export default function AiAssistantPage() {
   }
 
   const handleClearChat = async () => {
+    if (isDemo) {
+      dispatch(clearChat())
+      saveDemoAiChat([])
+      toast.success('Demo chat cleared on this device')
+      return
+    }
     if (isLoggedIn) {
       try {
         const res = await api.delete('/ai/history')

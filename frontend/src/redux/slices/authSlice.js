@@ -1,5 +1,10 @@
 import { createSlice } from '@reduxjs/toolkit'
-import { COOKIE_SESSION, resolveSessionToken } from '../../utils/authSession.js'
+import { COOKIE_SESSION, DEMO_TOKEN, DEMO_USER, isDemoUser, resolveSessionToken } from '../../utils/authSession.js'
+import {
+  activateDemoSession,
+  clearDemoStorage,
+  isDemoSessionActive,
+} from '../../utils/demoStorage.js'
 
 const USER_STORAGE_KEY = 'velora_user'
 
@@ -24,6 +29,7 @@ function userForStorage(user) {
 }
 
 function persistUser(user) {
+  if (isDemoUser(user)) return
   try {
     sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userForStorage(user)))
   } catch (_) {
@@ -35,6 +41,7 @@ function clearStoredAuth() {
   localStorage.removeItem('token')
   localStorage.removeItem('user')
   sessionStorage.removeItem(USER_STORAGE_KEY)
+  clearDemoStorage()
 }
 
 const legacyToken = localStorage.getItem('token')
@@ -43,17 +50,40 @@ if (legacyToken) {
   localStorage.removeItem('user')
 }
 
-const authSlice = createSlice({
-  name: 'auth',
-  initialState: {
+function getInitialAuthState() {
+  if (isDemoSessionActive()) {
+    return {
+      user: DEMO_USER,
+      token: DEMO_TOKEN,
+      sessionChecked: false,
+      loading: false,
+      error: null,
+    }
+  }
+  return {
     user: null,
     token: null,
     sessionChecked: false,
     loading: false,
     error: null,
-  },
+  }
+}
+
+const authSlice = createSlice({
+  name: 'auth',
+  initialState: getInitialAuthState(),
   reducers: {
+    startDemoSession(state) {
+      state.user = DEMO_USER
+      state.token = DEMO_TOKEN
+      state.sessionChecked = true
+      state.error = null
+      activateDemoSession()
+    },
     setCredentials(state, action) {
+      if (!isDemoUser(action.payload.user)) {
+        clearDemoStorage()
+      }
       state.user = action.payload.user
       state.token = resolveSessionToken(action.payload.token)
       state.sessionChecked = true
@@ -75,5 +105,5 @@ const authSlice = createSlice({
   },
 })
 
-export const { setCredentials, logout, setSessionChecked, setLoading, setError } = authSlice.actions
+export const { setCredentials, logout, setSessionChecked, setLoading, setError, startDemoSession } = authSlice.actions
 export default authSlice.reducer

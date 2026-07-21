@@ -13,6 +13,7 @@ export const recordPdfActivity = createAsyncThunk(
     const doc = await logDocumentActivity(op, {
       fileCount: fileCount ?? files,
       metadata: metadata || (filename ? { filename, tool: tool || operation } : null),
+      tool,
     })
     return {
       id: doc?.id || Date.now(),

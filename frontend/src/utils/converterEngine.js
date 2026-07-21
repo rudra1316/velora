@@ -24,8 +24,15 @@ export async function embedImage(doc, file) {
     canvas.width = image.naturalWidth
     canvas.height = image.naturalHeight
     canvas.getContext('2d').drawImage(image, 0, 0)
-    const pngBytes = await new Promise(resolve =>
-      canvas.toBlob(blob => blob.arrayBuffer().then(resolve), 'image/png'))
+    const pngBytes = await new Promise((resolve, reject) => {
+      canvas.toBlob(blob => {
+        if (!blob) {
+          reject(new Error('Could not process this image. Try JPG or PNG instead.'))
+          return
+        }
+        blob.arrayBuffer().then(resolve).catch(reject)
+      }, 'image/png')
+    })
     return doc.embedPng(pngBytes)
   } finally {
     URL.revokeObjectURL(url)
@@ -128,7 +135,9 @@ export async function htmlToPDF(file) {
 }
 
 function pageSizeFromOption(pageSize = 'a4') {
-  return pageSize === 'letter' ? [612, 792] : [595, 842]
+  if (pageSize === 'letter') return [612, 792]
+  if (pageSize === 'legal') return [612, 1008]
+  return [595, 842]
 }
 
 function decodeXmlEntities(value) {
@@ -229,8 +238,7 @@ export async function pptxToPdf(file) {
 }
 
 function tablePageSize(pageSize = 'a4') {
-  if (pageSize === 'letter') return [612, 792]
-  return pageSizeFromOption(pageSize)
+  return pageSizeFromOption(pageSize === 'fit' ? 'a4' : pageSize)
 }
 
 function extractCellText(cellInner, attrs, sharedStrings) {
@@ -477,6 +485,7 @@ export function downloadBytes(bytes, filename, mime) {
 }
 
 export async function runBrowserConversion(id, files, options = {}, onProgress) {
+  const skipDownload = Boolean(options.skipDownload)
   onProgress?.({ step: 'reading', percent: 15, label: 'Reading file…' })
   let bytes
   let filename
@@ -526,10 +535,7 @@ export async function runBrowserConversion(id, files, options = {}, onProgress) 
     case 'pdf2word':
       onProgress?.({ step: 'converting', percent: 35, label: 'Preparing Word export…' })
       {
-        const wordResult = await pdfToWordWithOcr(files[0], {
-          useOcr: options.useOcr !== false,
-          onProgress,
-        })
+        const wordResult = await pdfToWordWithOcr(files[0], { onProgress })
         bytes = wordResult.bytes
         filename = wordResult.filename
         mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -576,9 +582,15 @@ export async function runBrowserConversion(id, files, options = {}, onProgress) 
       throw new Error('Unsupported browser conversion')
   }
 
-  onProgress?.({ step: 'download', percent: 100, label: 'Downloading…' })
-  const size = downloadBytes(bytes, filename, mime)
-  return { filename, size, mime }
+  onProgress?.({ step: 'download', percent: 100, label: skipDownload ? 'Ready to download…' : 'Downloading…' })
+  const outputBlob = bytes instanceof Blob ? bytes : new Blob([bytes], { type: mime })
+  const size = skipDownload ? outputBlob.size : downloadBytes(bytes, filename, mime)
+  return {
+    filename,
+    size,
+    mime,
+    bytes: outputBlob,
+  }
 }
 
 export async function runBackendConversion(api, endpoint, file, onProgress) {

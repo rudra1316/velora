@@ -28,6 +28,8 @@ export const toolCategories = [
     items: [
       { label: 'JPG to PDF', href: '/tools/convert?from=JPG&to=PDF', icon: FileImage, iconBg: 'bg-amber-100 text-amber-600' },
       { label: 'PNG to PDF', href: '/tools/convert?from=PNG&to=PDF', icon: FileImage, iconBg: 'bg-orange-100 text-orange-600' },
+      { label: 'WebP to PDF', href: '/tools/convert?from=WebP&to=PDF', icon: FileImage, iconBg: 'bg-teal-100 text-teal-600' },
+      { label: 'CSV to PDF', href: '/tools/convert?from=CSV&to=PDF', icon: Table2, iconBg: 'bg-lime-100 text-lime-700' },
       { label: 'Word to PDF', href: '/tools/convert?from=Word&to=PDF', icon: BookOpen, iconBg: 'bg-blue-100 text-blue-600' },
       { label: 'PowerPoint to PDF', href: '/tools/convert?from=PowerPoint&to=PDF', icon: Presentation, iconBg: 'bg-orange-100 text-orange-700' },
       { label: 'Excel to PDF', href: '/tools/convert?from=Excel&to=PDF', icon: Table2, iconBg: 'bg-emerald-100 text-emerald-700' },

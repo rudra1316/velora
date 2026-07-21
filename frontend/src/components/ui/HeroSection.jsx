@@ -1,7 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useDispatch, useSelector } from 'react-redux'
 import { motion, useMotionValue, useTransform, useSpring } from 'framer-motion'
 import { ArrowRight, Sparkles } from 'lucide-react'
+import { startDemoSession } from '../../redux/slices/authSlice.js'
+import { isLoggedInSession } from '../../utils/authSession.js'
 import AnimatedGridBackground from '../home/AnimatedGridBackground.jsx'
 import TiltCard from '../home/TiltCard.jsx'
 import HeroPreviewCard from '../home/HeroPreviewCard.jsx'
@@ -66,6 +69,9 @@ function AnimatedHeadline() {
 
 export default function HeroSection() {
   const [show3D, setShow3D] = useState(false)
+  const navigate = useNavigate()
+  const dispatch = useDispatch()
+  const { user, token } = useSelector(s => s.auth)
   const mouseX = useMotionValue(0)
   const mouseY = useMotionValue(0)
   const springX = useSpring(mouseX, { stiffness: 50, damping: 18 })
@@ -95,6 +101,13 @@ export default function HeroSection() {
   const handleMouseLeave = () => {
     mouseX.set(0)
     mouseY.set(0)
+  }
+
+  const handleStartFree = () => {
+    if (!isLoggedInSession(token, user)) {
+      dispatch(startDemoSession())
+    }
+    navigate('/dashboard')
   }
 
   return (
@@ -166,7 +179,11 @@ export default function HeroSection() {
             transition={{ delay: 0.65 }}
             className="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4"
           >
-            <Link to="/dashboard" className="btn-primary w-full sm:w-auto text-base px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl group justify-center relative overflow-hidden">
+            <button
+              type="button"
+              onClick={handleStartFree}
+              className="btn-primary w-full sm:w-auto text-base px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl group justify-center relative overflow-hidden"
+            >
               <motion.span
                 className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent -skew-x-12"
                 animate={{ x: ['-120%', '220%'] }}
@@ -176,7 +193,7 @@ export default function HeroSection() {
                 Start for Free
                 <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
               </span>
-            </Link>
+            </button>
             <Link to="/features" className="btn-secondary w-full sm:w-auto text-base px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl justify-center hover:scale-[1.02] active:scale-[0.98]">
               Explore Features
             </Link>

@@ -1,8 +1,15 @@
 import api from './api.js'
-import { logout, setCredentials, setSessionChecked } from '../redux/slices/authSlice.js'
-import { COOKIE_SESSION } from '../utils/authSession.js'
+import { logout, setCredentials, setSessionChecked, startDemoSession } from '../redux/slices/authSlice.js'
+import { COOKIE_SESSION, DEMO_USER } from '../utils/authSession.js'
+import { isDemoSessionActive } from '../utils/demoStorage.js'
 
 export async function restoreSession(dispatch) {
+  if (isDemoSessionActive()) {
+    dispatch(startDemoSession())
+    dispatch(setSessionChecked(true))
+    return DEMO_USER
+  }
+
   try {
     const { data } = await api.get('/auth/me', { timeout: 5000 })
     dispatch(setCredentials({ user: data.user, token: COOKIE_SESSION }))
