@@ -10,6 +10,7 @@ import { logoutSession } from '../../services/authService.js'
 import VeloraLogo from '../brand/VeloraLogo.jsx'
 import { sanitizeImageUrl } from '../../utils/safeUrl.js'
 import { quickNavLinks, toolCategories, convertMenuCategories } from '../../config/siteTools.js'
+import { isDemoUser } from '../../utils/authSession.js'
 
 function isLinkActive(pathname, search, href) {
   const [path, query] = href.split('?')
@@ -219,6 +220,7 @@ export default function Navbar() {
   const user = useSelector(s => s.auth.user)
   const token = useSelector(s => s.auth.token)
   const loggedIn = isAuthenticated(user, token)
+  const isDemo = isDemoUser(user)
 
   useEffect(() => {
     const handler = () => setScrolled(window.scrollY > 6)
@@ -283,6 +285,11 @@ export default function Navbar() {
             <div className="px-4 py-3 border-b border-gray-100">
               <p className="text-sm font-semibold text-gray-900 truncate">{user.name || 'User'}</p>
               <p className="text-xs text-gray-500 truncate">{user.email}</p>
+              {isDemo && (
+                <span className="mt-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                  Demo Account
+                </span>
+              )}
             </div>
           )}
           <Link to="/dashboard" onClick={closeMenus} className="nav-dropdown-link">

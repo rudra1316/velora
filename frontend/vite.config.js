@@ -6,7 +6,7 @@ import proxy from 'http-proxy'
 // Local dev: 127.0.0.1:5000  |  AWS: uncomment http://13.126.26.102:5000 below
 // const API_TARGET = 'http://127.0.0.1:5000'
 // const API_TARGET = 'http://13.126.26.102:5000'
-const API_TARGET = 'https://pdf.paranoiapose.com'
+const API_TARGET = 'https://pdf.paranoiapose.com' 
 const isTunnelDev = process.env.TUNNEL === '1'
 
 function docflowApiProxy() {

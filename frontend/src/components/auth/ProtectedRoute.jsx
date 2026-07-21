@@ -1,21 +1,24 @@
-import { Navigate, useLocation } from 'react-router-dom'
-import { useSelector } from 'react-redux'
+import { useEffect } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
 import { hasAppAccess } from '../../utils/authSession.js'
+import { startDemoSession } from '../../redux/slices/authSlice.js'
 
 export default function ProtectedRoute({ children }) {
+  const dispatch = useDispatch()
   const { token, user, sessionChecked } = useSelector(s => s.auth)
-  const location = useLocation()
+  const hasAccess = hasAppAccess(token, user)
 
-  if (!sessionChecked) {
+  useEffect(() => {
+    if (!sessionChecked || hasAccess) return
+    dispatch(startDemoSession())
+  }, [dispatch, sessionChecked, hasAccess])
+
+  if (!sessionChecked || !hasAccess) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
       </div>
     )
-  }
-
-  if (!hasAppAccess(token, user)) {
-    return <Navigate to="/" replace state={{ from: location.pathname }} />
   }
 
   return children

@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useDispatch, useSelector } from 'react-redux'
 import { setCredentials } from '../redux/slices/authSlice.js'
 import { fetchUserStats } from '../redux/slices/statsSlice.js'
-import { Eye, EyeOff, Loader2 } from 'lucide-react'
+import { Eye, EyeOff, Loader2, Sparkles } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../services/api.js'
 import { getUserErrorMessage } from '../utils/userError.js'
@@ -14,6 +14,7 @@ import { migratePendingCheckoutFromBrowser } from '../services/userDataService.j
 import OtpSentBanner from '../components/ui/OtpSentBanner.jsx'
 import VeloraLogo from '../components/brand/VeloraLogo.jsx'
 import AuthShowcase from '../components/auth/AuthShowcase.jsx'
+import { startDemoSession } from '../redux/slices/authSlice.js'
 
 export default function AuthPage() {
   const [searchParams] = useSearchParams()
@@ -134,6 +135,12 @@ export default function AuthPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const handleCreateDemo = () => {
+    dispatch(startDemoSession())
+    toast.success('Demo account created! Explore all tools for free.')
+    navigate('/dashboard', { replace: true })
   }
 
   return (
@@ -269,6 +276,27 @@ export default function AuthPage() {
                 </AnimatePresence>
               </form>
             )}
+
+            <div className="relative my-6">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-gray-200" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase tracking-wide">
+                <span className="bg-white px-3 text-gray-400">or</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleCreateDemo}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border-2 border-emerald-600 bg-white px-4 py-3.5 text-base font-bold text-emerald-700 hover:bg-emerald-50 transition-colors"
+            >
+              <Sparkles size={18} />
+              Create Demo Account
+            </button>
+            <p className="mt-3 text-center text-xs text-gray-500">
+              Try all tools instantly — no email required. Sign in later to download files.
+            </p>
 
           </motion.div>
         </div>
