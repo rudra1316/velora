@@ -133,7 +133,7 @@ export default function Sidebar() {
           <Settings size={18} className="shrink-0" />
           {sidebarOpen && <span>Settings</span>}
         </NavLink>
-        <button onClick={async () => { await logoutSession(dispatch); navigate('/'); handleNavClick() }}
+        <button onClick={async () => { await logoutSession(dispatch, user); navigate('/'); handleNavClick() }}
           className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-500 hover:bg-red-50 w-full transition-colors text-sm font-medium">
           <LogOut size={18} className="shrink-0" />
           {sidebarOpen && <span>Logout</span>}

@@ -266,7 +266,7 @@ export default function Navbar() {
   }
 
   const handleLogout = async () => {
-    await logoutSession(dispatch)
+    await logoutSession(dispatch, user)
     closeMenus()
     setMobileOpen(false)
     navigate('/')

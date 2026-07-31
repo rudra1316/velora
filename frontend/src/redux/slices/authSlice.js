@@ -2,8 +2,11 @@ import { createSlice } from '@reduxjs/toolkit'
 import { COOKIE_SESSION, DEMO_TOKEN, DEMO_USER, isDemoUser, resolveSessionToken } from '../../utils/authSession.js'
 import {
   activateDemoSession,
+  clearDemoAutoStartSuppression,
   clearDemoStorage,
+  isDemoAutoStartSuppressed,
   isDemoSessionActive,
+  suppressDemoAutoStart,
 } from '../../utils/demoStorage.js'
 
 const USER_STORAGE_KEY = 'velora_user'
@@ -51,7 +54,7 @@ if (legacyToken) {
 }
 
 function getInitialAuthState() {
-  if (isDemoSessionActive()) {
+  if (isDemoSessionActive() && !isDemoAutoStartSuppressed()) {
     return {
       user: DEMO_USER,
       token: DEMO_TOKEN,
@@ -74,6 +77,7 @@ const authSlice = createSlice({
   initialState: getInitialAuthState(),
   reducers: {
     startDemoSession(state) {
+      clearDemoAutoStartSuppression()
       state.user = DEMO_USER
       state.token = DEMO_TOKEN
       state.sessionChecked = true
@@ -81,6 +85,7 @@ const authSlice = createSlice({
       activateDemoSession()
     },
     setCredentials(state, action) {
+      clearDemoAutoStartSuppression()
       if (!isDemoUser(action.payload.user)) {
         clearDemoStorage()
       }
@@ -96,6 +101,7 @@ const authSlice = createSlice({
       state.token = null
       state.sessionChecked = true
       clearStoredAuth()
+      suppressDemoAutoStart()
     },
     setSessionChecked(state, action) {
       state.sessionChecked = action.payload ?? true

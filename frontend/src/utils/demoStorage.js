@@ -1,8 +1,8 @@
 const DEMO_STORAGE_KEY = 'velora_demo_data'
+const DEMO_SESSION_KEY = 'velora_demo_session'
+const DEMO_SUPPRESS_KEY = 'velora_demo_suppressed'
 
 const DEFAULT_DEMO_DATA = {
-  sessionActive: false,
-  startedAt: null,
   pdfHistory: [],
   resumes: [],
   aiChat: [],
@@ -27,19 +27,84 @@ function writeDemoData(data) {
   }
 }
 
+function readDemoSession() {
+  try {
+    const raw = sessionStorage.getItem(DEMO_SESSION_KEY)
+    if (!raw) return null
+    return JSON.parse(raw)
+  } catch (_) {
+    return null
+  }
+}
+
+function writeDemoSession(session) {
+  try {
+    if (session) {
+      sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(session))
+    } else {
+      sessionStorage.removeItem(DEMO_SESSION_KEY)
+    }
+  } catch (_) {
+    // Ignore storage errors (private mode, quota, etc.)
+  }
+}
+
+/** Drop legacy localStorage session flags from older builds. */
+export function migrateDemoSessionStorage() {
+  try {
+    const raw = localStorage.getItem(DEMO_STORAGE_KEY)
+    if (!raw) return
+    const data = JSON.parse(raw)
+    if (!data?.sessionActive) return
+    delete data.sessionActive
+    delete data.startedAt
+    localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify({ ...DEFAULT_DEMO_DATA, ...data }))
+  } catch (_) {
+    localStorage.removeItem(DEMO_STORAGE_KEY)
+  }
+}
+
 export function activateDemoSession() {
-  const data = readDemoData()
-  data.sessionActive = true
-  if (!data.startedAt) data.startedAt = new Date().toISOString()
-  writeDemoData(data)
+  const existing = readDemoSession()
+  if (!existing?.active) {
+    localStorage.removeItem(DEMO_STORAGE_KEY)
+  }
+  writeDemoSession({
+    active: true,
+    startedAt: existing?.startedAt || new Date().toISOString(),
+  })
+  clearDemoAutoStartSuppression()
+  migrateDemoSessionStorage()
 }
 
 export function isDemoSessionActive() {
-  return readDemoData().sessionActive === true
+  return readDemoSession()?.active === true
+}
+
+/** After explicit logout, block ProtectedRoute from silently re-starting demo. */
+export function suppressDemoAutoStart() {
+  try {
+    sessionStorage.setItem(DEMO_SUPPRESS_KEY, '1')
+  } catch (_) {}
+}
+
+export function clearDemoAutoStartSuppression() {
+  try {
+    sessionStorage.removeItem(DEMO_SUPPRESS_KEY)
+  } catch (_) {}
+}
+
+export function isDemoAutoStartSuppressed() {
+  try {
+    return sessionStorage.getItem(DEMO_SUPPRESS_KEY) === '1'
+  } catch (_) {
+    return false
+  }
 }
 
 export function clearDemoStorage() {
   localStorage.removeItem(DEMO_STORAGE_KEY)
+  writeDemoSession(null)
 }
 
 export function appendDemoPdfActivity({ operation, fileCount, metadata, tool, filename, files }) {

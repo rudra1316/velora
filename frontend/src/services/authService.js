@@ -1,13 +1,19 @@
 import api from './api.js'
 import { logout, setCredentials, setSessionChecked, startDemoSession } from '../redux/slices/authSlice.js'
-import { COOKIE_SESSION, DEMO_USER } from '../utils/authSession.js'
-import { isDemoSessionActive } from '../utils/demoStorage.js'
+import { COOKIE_SESSION, DEMO_USER, isDemoUser } from '../utils/authSession.js'
+import { isDemoSessionActive, isDemoAutoStartSuppressed, migrateDemoSessionStorage, clearDemoStorage } from '../utils/demoStorage.js'
 
 export async function restoreSession(dispatch) {
+  migrateDemoSessionStorage()
+
   if (isDemoSessionActive()) {
-    dispatch(startDemoSession())
-    dispatch(setSessionChecked(true))
-    return DEMO_USER
+    if (isDemoAutoStartSuppressed()) {
+      clearDemoStorage()
+    } else {
+      dispatch(startDemoSession())
+      dispatch(setSessionChecked(true))
+      return DEMO_USER
+    }
   }
 
   try {
@@ -22,11 +28,14 @@ export async function restoreSession(dispatch) {
   }
 }
 
-export async function logoutSession(dispatch) {
-  try {
-    await api.post('/auth/logout')
-  } catch (_) {
-    // Clear client state even if the request fails
+export async function logoutSession(dispatch, user) {
+  const isDemo = isDemoUser(user) || isDemoSessionActive()
+  if (!isDemo) {
+    try {
+      await api.post('/auth/logout')
+    } catch (_) {
+      // Clear client state even if the request fails
+    }
   }
   dispatch(logout())
 }
