@@ -171,7 +171,7 @@ async function convertWithLibreOffice(filePath, targetExt) {
 
   try {
     await execFileAsync(soffice, args, {
-      timeout: 120000,
+      timeout: 300000,
       windowsHide: true,
       env: buildLibreOfficeEnv(soffice),
     })

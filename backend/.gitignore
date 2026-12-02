@@ -1,5 +1,6 @@
 node_modules/
 .env
+.mongo-active-uri
 uploads/
 data/mongo/
 *.log

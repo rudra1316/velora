@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import mongoose from 'mongoose'
+import { resolveMongoConnectionUri } from '../scripts/mongoActiveUri.js'
 import { User, Document, Payment, Resume, ChatHistory, UserSignature, UserPreference } from './models.js'
 import { migrateProfilePicturesToDataUrls } from '../services/profilePictureService.js'
 
@@ -199,15 +200,47 @@ const MONGO_CONNECT_OPTIONS = {
   connectTimeoutMS: 12000,
 }
 
+/** @type {import('mongodb-memory-server').MongoMemoryServer | null} */
+let memoryMongoServer = null
+
+async function connectMongoUri(uri) {
+  await mongoose.connect(uri, MONGO_CONNECT_OPTIONS)
+}
+
+async function startInMemoryMongo() {
+  let MongoMemoryServer
+  try {
+    ({ MongoMemoryServer } = await import('mongodb-memory-server'))
+  } catch (_) {
+    const error = new Error(
+      'MongoDB Atlas is unreachable. Whitelist your IP in Atlas Network Access, ' +
+      'install MongoDB locally, or run npm install in backend/ (in-memory fallback).'
+    )
+    error.code = 'MONGO_DEV_UNAVAILABLE'
+    throw error
+  }
+  memoryMongoServer = await MongoMemoryServer.create()
+  const uri = memoryMongoServer.getUri('velora')
+  console.warn(
+    'Using in-memory MongoDB for development (data is lost when the server stops).\n' +
+    'Whitelist your IP in Atlas or install local MongoDB to use persistent data.'
+  )
+  await connectMongoUri(uri)
+  return uri
+}
+
 export async function initDB() {
-  const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/docflow'
-  const isAtlas = uri.startsWith('mongodb+srv://')
+  const configuredUri = resolveMongoConnectionUri()
+  const isAtlas = configuredUri.startsWith('mongodb+srv://')
+  const isDev = process.env.NODE_ENV !== 'production'
   const maxAttempts = isAtlas ? 3 : 1
 
   let lastError
+  let connectedUri = configuredUri
+
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
-      await mongoose.connect(uri, MONGO_CONNECT_OPTIONS)
+      await connectMongoUri(configuredUri)
       lastError = null
       break
     } catch (err) {
@@ -219,12 +252,29 @@ export async function initDB() {
     }
   }
 
+  if (lastError && isDev) {
+    const fallbackUri = process.env.MONGODB_URI_FALLBACK || 'mongodb://127.0.0.1:27017/velora'
+    if (fallbackUri !== configuredUri) {
+      try {
+        await connectMongoUri(fallbackUri)
+        lastError = null
+        connectedUri = fallbackUri
+      } catch (_) {
+        // try in-memory below
+      }
+    }
+    if (lastError) {
+      connectedUri = await startInMemoryMongo()
+      lastError = null
+    }
+  }
+
   if (lastError) throw lastError
   await migrateJsonData()
   await migrateSqliteData()
   await migrateProfilePicturesToDataUrls(User)
   await backfillPlanStartedAt()
-  const safeUri = uri.replace(/\/\/([^:]+):([^@]+)@/, '//$1:***@')
+  const safeUri = connectedUri.replace(/\/\/([^:]+):([^@]+)@/, '//$1:***@')
   console.log(`MongoDB connected: ${safeUri}`)
 }
 

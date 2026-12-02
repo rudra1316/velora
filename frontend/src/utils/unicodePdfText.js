@@ -105,6 +105,62 @@ export async function drawPaginatedUnicodeText(pdfDoc, text, pageSize, options =
   return pdfDoc.save()
 }
 
+/** Faster path for very large documents (single embedded font, fewer async steps). */
+export async function drawPaginatedSingleFont(pdfDoc, text, pageSize, options = {}) {
+  const {
+    title,
+    titleSize = 14,
+    bodySize = 11,
+    topMargin = 48,
+    lineHeight = 15,
+    wrapAt = 92,
+    titleColor = rgb(0.05, 0.45, 0.35),
+    bodyColor = rgb(0.12, 0.12, 0.12),
+    fontFamily = 'Noto Sans',
+  } = options
+
+  const fontCache = new Map()
+  const lines = wrapUnicodeLines(text, wrapAt)
+  let page = pdfDoc.addPage(pageSize)
+  let y = pageSize[1] - topMargin
+
+  if (title) {
+    await drawUnicodeText(page, title.slice(0, 120), 40, y, {
+      pdfDoc,
+      fontCache,
+      size: titleSize,
+      color: titleColor,
+      bold: true,
+    })
+    y -= titleSize + 12
+  }
+
+  const bodyFont = await getUnicodePdfFont(pdfDoc, fontCache, fontFamily, false)
+
+  for (const line of lines) {
+    if (y < 48) {
+      page = pdfDoc.addPage(pageSize)
+      y = pageSize[1] - topMargin
+    }
+    if (line) {
+      const clipped = line.slice(0, 240)
+      try {
+        page.drawText(clipped, { x: 40, y, size: bodySize, font: bodyFont, color: bodyColor })
+      } catch (_) {
+        await drawUnicodeText(page, clipped, 40, y, {
+          pdfDoc,
+          fontCache,
+          size: bodySize,
+          color: bodyColor,
+        })
+      }
+    }
+    y -= lineHeight
+  }
+
+  return pdfDoc.save()
+}
+
 function wrapUnicodeLines(text, maxChars = 92) {
   const lines = []
   for (const paragraph of String(text || '').split('\n')) {

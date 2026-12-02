@@ -2,7 +2,7 @@ import { PDFDocument, rgb } from 'pdf-lib'
 import { Document, Packer, Paragraph, TextRun } from 'docx'
 import pptxgen from 'pptxgenjs'
 import JSZip from 'jszip'
-import { drawUnicodeText, drawPaginatedUnicodeText, wrapUnicodeLines } from './unicodePdfText.js'
+import { drawUnicodeText, drawPaginatedUnicodeText, drawPaginatedSingleFont, wrapUnicodeLines } from './unicodePdfText.js'
 import { pdfToWordWithOcr } from './pdfOcr.js'
 
 import { getPdfJs } from './pdfjsSetup.js'
@@ -189,9 +189,15 @@ export async function docxToPdf(file, pageSize = 'a4') {
   if (!text) throw new Error('No readable text found in this Word document.')
 
   const doc = await PDFDocument.create()
-  return drawPaginatedUnicodeText(doc, text, pageSizeFromOption(pageSize), {
-    title: file.name.replace(/\.docx$/i, ''),
-  })
+  const size = pageSizeFromOption(pageSize)
+  const title = file.name.replace(/\.docx$/i, '')
+  const LARGE_DOC_CHARS = 35_000
+
+  if (text.length > LARGE_DOC_CHARS) {
+    return drawPaginatedSingleFont(doc, text, size, { title, fontFamily: 'Noto Sans' })
+  }
+
+  return drawPaginatedUnicodeText(doc, text, size, { title })
 }
 
 export async function pptxToPdf(file) {
@@ -593,7 +599,65 @@ export async function runBrowserConversion(id, files, options = {}, onProgress) 
   }
 }
 
-export async function runBackendConversion(api, endpoint, file, onProgress) {
+const BACKEND_OFFICE_ENDPOINTS = {
+  word2pdf: '/convert/word-to-pdf',
+  ppt2pdf: '/convert/ppt-to-pdf',
+  excel2pdf: '/convert/excel-to-pdf',
+}
+
+const LARGE_OFFICE_FILE_BYTES = 400 * 1024
+
+let libreOfficeAvailableCache = null
+
+async function isLibreOfficeAvailable(api) {
+  if (!api) return false
+  if (libreOfficeAvailableCache !== null) return libreOfficeAvailableCache
+  try {
+    const res = await api.get('/convert/status', { timeout: 10000 })
+    libreOfficeAvailableCache = res.data?.available === true
+  } catch (_) {
+    libreOfficeAvailableCache = false
+  }
+  return libreOfficeAvailableCache
+}
+
+function shouldPreferBackendOffice(id, files) {
+  if (!BACKEND_OFFICE_ENDPOINTS[id]) return false
+  const file = files[0]
+  return Boolean(file && file.size >= LARGE_OFFICE_FILE_BYTES)
+}
+
+export async function runConversion(id, files, options = {}, onProgress, api) {
+  const endpoint = BACKEND_OFFICE_ENDPOINTS[id]
+  const preferBackend = shouldPreferBackendOffice(id, files)
+
+  if (endpoint && api) {
+    const shouldTryBackend = preferBackend || await isLibreOfficeAvailable(api)
+    if (shouldTryBackend) {
+      try {
+        onProgress?.({ step: 'uploading', percent: 18, label: 'Using server converter (LibreOffice)…' })
+        const result = await runBackendConversion(api, endpoint, files[0], onProgress, { skipDownload: true })
+        return { ...result, engine: 'libreoffice' }
+      } catch (err) {
+        if (!preferBackend) {
+          // LibreOffice optional — fall back to browser.
+        } else {
+          onProgress?.({
+            step: 'converting',
+            percent: 42,
+            label: 'Server converter unavailable — finishing in browser…',
+          })
+        }
+      }
+    }
+  }
+
+  const result = await runBrowserConversion(id, files, { ...options, skipDownload: true }, onProgress)
+  return { ...result, engine: 'browser' }
+}
+
+export async function runBackendConversion(api, endpoint, file, onProgress, options = {}) {
+  const skipDownload = Boolean(options.skipDownload)
   onProgress?.({ step: 'uploading', percent: 20, label: 'Uploading to converter…' })
   const formData = new FormData()
   formData.append('file', file)
@@ -603,7 +667,7 @@ export async function runBackendConversion(api, endpoint, file, onProgress) {
   try {
     const response = await api.post(endpoint, formData, {
       responseType: 'blob',
-      timeout: 180000,
+      timeout: 300000,
       onUploadProgress: (e) => {
         if (e.total) {
           const pct = Math.round((e.loaded / e.total) * 30) + 15
@@ -620,9 +684,10 @@ export async function runBackendConversion(api, endpoint, file, onProgress) {
         : endpoint.includes('pdf-to-excel') ? '.xlsx'
           : '.pdf'
     const filename = file.name.replace(/\.\w+$/, ext)
-    const size = downloadBytes(blob, filename, blob.type || 'application/octet-stream')
+    const mime = blob.type || 'application/octet-stream'
+  const size = skipDownload ? blob.size : downloadBytes(blob, filename, mime)
     onProgress?.({ step: 'done', percent: 100, label: 'Complete!' })
-    return { filename, size, mime: blob.type }
+    return { filename, size, mime, bytes: blob }
   } catch (err) {
     if (err.response?.status === 422 && err.response?.data instanceof Blob) {
       try {

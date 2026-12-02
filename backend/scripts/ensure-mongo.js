@@ -4,6 +4,7 @@ import { existsSync, mkdirSync } from 'fs'
 import net from 'net'
 import { dirname, join } from 'path'
 import { fileURLToPath } from 'url'
+import { clearActiveMongoUri } from './mongoActiveUri.js'
 
 function usesRemoteMongo() {
   const uri = process.env.MONGODB_URI || ''
@@ -108,10 +109,13 @@ async function verifyRemoteMongo() {
     process.exit(1)
   }
 
+  const isDev = process.env.NODE_ENV !== 'production'
+
   const maxAttempts = 3
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
       await connectAtlas(uri)
+      clearActiveMongoUri()
       console.log('MongoDB Atlas reachable')
       return
     } catch (err) {
@@ -123,10 +127,52 @@ async function verifyRemoteMongo() {
 
       const publicIp = await fetchPublicIp()
       console.error(err.message)
+
+      if (isDev) {
+        const fellBack = await tryLocalMongoDevFallback(publicIp)
+        if (fellBack) return
+        console.warn(
+          '\nDevelopment mode: Atlas is unreachable and local MongoDB is not available.\n' +
+          'The API will try an in-memory MongoDB when it starts (data is not persisted).\n' +
+          'For real data, whitelist your IP in Atlas or set MONGODB_URI=mongodb://127.0.0.1:27017/velora\n'
+        )
+        clearActiveMongoUri()
+        return
+      }
+
       printAtlasHelp(publicIp)
       process.exit(1)
     }
   }
+}
+
+async function tryLocalMongoDevFallback(publicIp) {
+  const fallbackUri = process.env.MONGODB_URI_FALLBACK || 'mongodb://127.0.0.1:27017/velora'
+
+  if (await isMongoRunning()) {
+    const { setActiveMongoUri } = await import('./mongoActiveUri.js')
+    setActiveMongoUri(fallbackUri)
+    console.warn(`Atlas unreachable — using local MongoDB at 127.0.0.1:${port}`)
+    if (publicIp) {
+      console.warn(`(To use Atlas again, whitelist ${publicIp} in MongoDB Atlas → Network Access)`)
+    }
+    return true
+  }
+
+  const mongodPath = findMongod()
+  if (!mongodPath) return false
+
+  console.warn('Atlas unreachable — starting local MongoDB for development...')
+  startMongod(mongodPath)
+  if (!(await waitForMongo())) return false
+
+  const { setActiveMongoUri } = await import('./mongoActiveUri.js')
+  setActiveMongoUri(fallbackUri)
+  console.log(`Local MongoDB ready on 127.0.0.1:${port}`)
+  if (publicIp) {
+    console.warn(`(To use Atlas instead, whitelist ${publicIp} in MongoDB Atlas → Network Access)`)
+  }
+  return true
 }
 
 async function main() {
@@ -137,6 +183,7 @@ async function main() {
   }
 
   if (await isMongoRunning()) {
+    clearActiveMongoUri()
     console.log(`MongoDB already running on 127.0.0.1:${port}`)
     return
   }
@@ -158,6 +205,7 @@ async function main() {
     process.exit(1)
   }
 
+  clearActiveMongoUri()
   console.log(`MongoDB ready on 127.0.0.1:${port}`)
 }
 

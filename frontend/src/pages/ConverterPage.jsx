@@ -9,7 +9,8 @@ import {
   Table2, FileCode, ImageIcon, Zap,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { runBrowserConversion, downloadBytes } from '../utils/converterEngine.js'
+import { runConversion, downloadBytes } from '../utils/converterEngine.js'
+import api from '../services/api.js'
 import { getUserErrorMessage, sanitizeUserMessage } from '../utils/userError.js'
 import { logDocumentActivity, fetchDocumentHistory } from '../services/activityService.js'
 import { useSelector } from 'react-redux'
@@ -49,6 +50,24 @@ const iconStyles = {
   pink: 'bg-pink-50 text-pink-600 ring-pink-100',
   purple: 'bg-purple-50 text-purple-600 ring-purple-100',
   emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-100',
+}
+
+const CONVERSION_TIMEOUT_MS = {
+  word2pdf: 300000,
+  ppt2pdf: 300000,
+  excel2pdf: 300000,
+  pdf2word: 300000,
+  default: 180000,
+}
+
+function conversionTimeoutMessage(selectedId) {
+  if (selectedId === 'excel2pdf') {
+    return 'Conversion took too long. Try a smaller spreadsheet or fewer rows.'
+  }
+  if (selectedId === 'word2pdf' || selectedId === 'ppt2pdf') {
+    return 'Conversion took too long. For large documents, ensure LibreOffice is installed on the server, or try a shorter file.'
+  }
+  return 'Conversion took too long. Try a smaller file or fewer pages.'
 }
 
 function formatBytes(bytes) {
@@ -323,17 +342,21 @@ export default function ConverterPage() {
         margin,
         mergeImages,
       }
-      const conversionPromise = runBrowserConversion(selected.id, files, browserOpts, onProgress)
-      const timeoutMs = 120000
+      const conversionPromise = runConversion(selected.id, files, browserOpts, onProgress, api)
+      const timeoutMs = CONVERSION_TIMEOUT_MS[selected.id] || CONVERSION_TIMEOUT_MS.default
       const output = await Promise.race([
         conversionPromise,
         new Promise((_, reject) => {
           window.setTimeout(
-            () => reject(new Error('Conversion took too long. Try a smaller spreadsheet or fewer rows.')),
+            () => reject(new Error(conversionTimeoutMessage(selected.id))),
             timeoutMs,
           )
         }),
       ])
+
+      if (output.bytes && !output.downloaded) {
+        downloadBytes(output.bytes, output.filename, output.mime)
+      }
 
       setResult(output)
       const historyEntry = {
@@ -342,7 +365,7 @@ export default function ConverterPage() {
         to: selected.to,
         filename: output.filename,
         size: output.size,
-        engine: 'browser',
+        engine: output.engine || 'browser',
         at: new Date().toLocaleTimeString(),
       }
       setHistory(prev => {
@@ -358,7 +381,7 @@ export default function ConverterPage() {
             to: selected.to,
             filename: output.filename,
             size: output.size,
-            engine: 'browser',
+            engine: output.engine || 'browser',
           },
         })
       }
